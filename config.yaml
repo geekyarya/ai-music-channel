@@ -20,22 +20,23 @@ schedule:
 short:
   min_seconds: 45
   max_seconds: 59               # Shorts/Reels must stay under a minute here
-  words: [95, 120]              # Hindi words per Short (slow delivery ≈ 1.9 words/s)
+  words: [170, 200]             # Hindi words per Short (1.5× natural delivery ≈ 3.9 words/s)
   width: 1080
   height: 1920
 
 long:
   min_minutes: 8
   max_minutes: 12
-  scenes: 11                    # chapters per long story; each has 4 "beats" (one picture per beat)
-  beats_per_scene: 4
+  scenes: 14                    # chapters per long story; each has 5 "beats" (one picture per beat)
+  beats_per_scene: 5
   width: 1920
   height: 1080
 
 # Free Microsoft Edge neural voices (no key). Slow and low for an eerie delivery.
 voices:
-  male:   { voice: "hi-IN-MadhurNeural", rate: "-10%", pitch: "-6Hz" }
-  female: { voice: "hi-IN-SwaraNeural",  rate: "-12%", pitch: "-4Hz" }
+  # natural, unprocessed neural voices at 1.5× speed (+50%); no pitch shift, no echo
+  male:   { voice: "hi-IN-MadhurNeural", rate: "+50%", pitch: "+0Hz" }
+  female: { voice: "hi-IN-SwaraNeural",  rate: "+50%", pitch: "+0Hz" }
   narrator_weights: { male: 65, female: 35 }
 
 # Pictures for every beat. Tried in order until one works; all free.

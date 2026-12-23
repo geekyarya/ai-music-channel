@@ -66,7 +66,7 @@ def _tts(texts: list[str], v: dict, tmp: str) -> list[np.ndarray]:
     return [_trim(decode(p)) for p in asyncio.run(go())]
 
 
-def narrate(beats: list[dict], v: dict, tmp: str, lead: float = 0.7, tail: float = 1.6) -> dict:
+def narrate(beats: list[dict], v: dict, tmp: str, lead: float = 0.5, tail: float = 1.4) -> dict:
     """Synthesize every beat, join them with pauses (longer between chapters).
     Returns {"wav": dry voice path, "times": [(start, end) per beat], "total": seconds}."""
     clips = _tts([b["text"] for b in beats], v, tmp)
@@ -76,7 +76,7 @@ def narrate(beats: list[dict], v: dict, tmp: str, lead: float = 0.7, tail: float
         parts.append(c)
         t += len(c) / SR
         if i + 1 < len(beats):
-            gap = 1.0 if beats[i + 1].get("scene", 0) != b.get("scene", 0) else 0.42
+            gap = 0.75 if beats[i + 1].get("scene", 0) != b.get("scene", 0) else 0.28
             parts.append(np.zeros(int(gap * SR), np.float32))
             t += gap
     parts.append(np.zeros(int(tail * SR), np.float32))
@@ -96,11 +96,9 @@ def retime(nar: dict, tempo: float, tmp: str) -> dict:
 
 
 def eerie(dry_wav: str, out: str) -> str:
-    """Low, close voice with a cold room reverb."""
+    """Natural voice: only a rumble cut and gentle levelling (no echo, no pitch or EQ colouring)."""
     _run(["ffmpeg", "-y", "-loglevel", "error", "-i", dry_wav, "-af",
-          "highpass=f=70,lowpass=f=9500,equalizer=f=180:t=q:w=1:g=3,"
-          "aecho=0.85:0.55:55|110|190:0.22|0.14|0.08,acompressor=threshold=-20dB:ratio=3:attack=10:release=200",
-          out])
+          "highpass=f=60,acompressor=threshold=-18dB:ratio=2:attack=15:release=250", out])
     return out
 
 

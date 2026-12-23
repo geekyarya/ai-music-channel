@@ -13,7 +13,7 @@ from llm import chat_json
 
 RULES = """Language: natural spoken Hindi (Hindustani) in Devanagari script only. Everyday English words Indians use
 (phone, hostel, highway, torch) are fine but write them in Devanagari. Short, clear sentences that sound good read
-aloud slowly. Numbers as words or digits, no symbols.
+aloud at a brisk, natural storyteller pace. Numbers as words or digits, no symbols.
 Content rules (strict): family-friendly horror — suspense, dread, atmosphere, the unexplained. NO gore, blood,
 wounds, torture, self-harm or suicide details, sexual content, or cruelty to animals. Never mock or blame real
 victims; speak respectfully of real deaths. No real living people, no politicians, no caste or religion bashing,
@@ -89,7 +89,7 @@ JSON_SHORT = """{
   "thumb_text": "2-3 Hindi words for the cover",
   "topic": "one-line English summary (used to avoid repeats)",
   "characters": [{"name": "English name used in visuals", "look": "English: age, face, clothes (max 20 words)"}],
-  "beats": [{"text": "Hindi narration, 10-16 words", "visual": "English picture prompt"}],
+  "beats": [{"text": "Hindi narration, 15-22 words", "visual": "English picture prompt"}],
   "description": "2 Hindi sentences for YouTube/Instagram",
   "tags": ["6-8 English or Hinglish search tags"],
   "ambience": "rain | wind | night | static"
@@ -104,7 +104,7 @@ def story_short(cfg: dict, history: list[dict]) -> dict:
     user = f"""Write ONE original Hindi horror micro-story for a 50-second YouTube Short / Instagram Reel.
 Inspiration (use loosely): {seed}
 Do NOT repeat these earlier stories: {"; ".join(used[-40:]) or "none"}
-Total narration {lo}-{hi} Hindi words in 7-9 beats. Beat 1 is a gripping hook (a question or a shocking line).
+Total narration {lo}-{hi} Hindi words in 8-10 beats. Beat 1 is a gripping hook (a question or a shocking line).
 The last beat is a chilling twist that makes people comment. Return JSON:
 {JSON_SHORT}"""
     for attempt in range(3):
@@ -166,7 +166,7 @@ def fact_short(cfg: dict, history: list[dict]) -> dict:
 {art['text']}
 
 Write a 50-second Hindi "सच" video script about this topic using ONLY facts from the SOURCE above.
-Total narration {lo}-{hi} Hindi words in 7-9 beats. Beat 1 is a gripping hook. Make it eerie with atmosphere
+Total narration {lo}-{hi} Hindi words in 8-10 beats. Beat 1 is a gripping hook. Make it eerie with atmosphere
 and the real details (place, year, what was found / reported), and frame legends as legends. End with a line
 that makes people comment. Return JSON:
 {JSON_SHORT}"""
@@ -218,7 +218,7 @@ Full chapter plan: {"; ".join(f"{k + 1}. {s['title']}: {s['summary']}" for k, s 
 The story so far ends with: …{so_far or "(this is the beginning)"}
 
 Now write chapters {i + 1}-{i + len(batch)} in full. Each chapter has exactly {per} beats; each beat's "text" is
-22-30 Hindi words of slow, atmospheric narration (dialogue inside narration is fine). Keep continuity.
+30-38 Hindi words of gripping, atmospheric narration (dialogue inside narration is fine). Keep continuity.
 Return JSON: {{"scenes": [{{"title": "...", "beats": [{{"text": "...", "visual": "..."}}]}}]}}""",
                        temperature=0.9, max_tokens=8000)
         got = res.get("scenes", [])

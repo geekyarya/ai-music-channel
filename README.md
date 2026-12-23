@@ -15,8 +15,8 @@ Each video:
 2. **Facts are grounded in Wikipedia.** A "सच" Short is written *only* from the text of a Wikipedia article
    (free MediaWiki API), then a second LLM pass fact-checks the script against that text; anything unsupported
    is rewritten or the topic is dropped. The article link goes in the description, and the article name is shown on screen.
-3. **Narration** with free Microsoft Edge neural voices (`hi-IN-MadhurNeural` / `hi-IN-SwaraNeural`), slowed and
-   lowered, with a cold-room reverb. **Ambience is synthesized** (rain + thunder, wind, night crickets, radio
+3. **Narration** with free Microsoft Edge neural voices (`hi-IN-MadhurNeural` / `hi-IN-SwaraNeural`), at 1.5× speed
+   with no pitch or echo effects, so they sound like a real storyteller. **Ambience is synthesized** (rain + thunder, wind, night crickets, radio
    static, a low drone, low "booms" on scene changes). No music tracks.
 4. **One dark cinematic picture per beat**: SDXL on the free Kaggle GPU; if Kaggle is busy, FLUX.1-schnell on
    a free Hugging Face Space; if that fails too, moody fog/moon/silhouette art drawn on the runner.
