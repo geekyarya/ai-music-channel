@@ -64,10 +64,12 @@ def assemble(images: list[str], starts: list[float], total: float, overlay: str,
     lst = os.path.join(tmp, "segs.txt")
     with open(lst, "w") as fh:
         fh.writelines(f"file '{os.path.abspath(s)}'\n" for s in segs)
-    grade = ("eq=eval=frame:saturation=0.72:contrast=1.10:gamma=0.94:"
+    # pad to a multiple of 64 px while grading: some ffmpeg builds smear colour into the last columns of
+    # widths like 1080 (seen as an orange stripe on the right edge); the pad is cropped off again
+    grade = ("pad=ceil(iw/64)*64:ih:0:0,eq=eval=frame:saturation=0.72:contrast=1.10:gamma=0.94:"
              "brightness='-0.06*lt(mod(t*1.3+3*sin(t*0.29),4.7),0.06)+0.012*sin(t*29)',"
              "colorbalance=rs=-0.03:bs=0.06:rm=-0.02:bm=0.03:rh=0.02:bh=-0.02,"
-             "noise=alls=13:allf=t+u,vignette=angle=PI/3.6")
+             f"noise=alls=13:allf=t+u,vignette=angle=PI/3.6,crop={W}:{H}:0:0")
     _run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-f", "concat", "-safe", "0",
           "-i", overlay, "-i", audio,
           "-filter_complex", f"[0:v]{grade}[g];[1:v]format=rgba,fps={FPS}[s];[g][s]overlay=0:0:eof_action=repeat,"
