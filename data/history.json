@@ -327,7 +327,7 @@
     "genre": "lo-fi",
     "language": "en",
     "type": "sung",
-    "theme": "Friends sharing late\u2011night chai and quiet moments together",
+    "theme": "Friends sharing late‑night chai and quiet moments together",
     "engine": "ACE-Step (Kaggle GPU)",
     "video_id": "BMYAmpgnozY",
     "short_id": "TjnVbMVy7xc",
@@ -702,7 +702,7 @@
     "genre": "edm",
     "language": "hinglish",
     "type": "sung",
-    "theme": "A high\u2011energy celebration of sunrise turning night into a limitless party",
+    "theme": "A high‑energy celebration of sunrise turning night into a limitless party",
     "engine": "ACE-Step (Kaggle GPU)",
     "video_id": "LMz7ayjI8qI",
     "short_id": "5bxdNvdgD_k",
@@ -746,5 +746,22 @@
     "video_id": "ScNQqW5sRr4",
     "short_id": "bokEfrcL7u8",
     "instagram": null
+  },
+  {
+    "date": "2026-12-23",
+    "ts": "2026-12-23T19:54:10+00:00",
+    "kind": "short_fact",
+    "title": "भयावह 'Hum' की सच्ची कहानी: दुनिया के रहस्यमयी गुनगुनाहट",
+    "topic": "Low-frequency hum phenomenon worldwide",
+    "seed": "",
+    "seconds": 59,
+    "images": {
+      "kaggle": 8
+    },
+    "video_id": "66naG7CRB4w",
+    "instagram": null,
+    "facebook": null,
+    "wiki_title": "The Hum",
+    "source_url": "https://en.wikipedia.org/wiki/The_Hum"
   }
 ]
