@@ -192,6 +192,8 @@ def make(spec: dict, cfg: dict, out: str, images_backends=None) -> dict:
             t = starts[i]
             sc = spec["beats"][i].get("scene", k)
             name = spec["scenes"][sc] if sc < len(spec.get("scenes", [])) else f"अध्याय {k + 1}"
+            if any(name == n for _, n in chapters):  # the LLM sometimes repeats a chapter title
+                name = f"{name} ({sum(n.startswith(name) for _, n in chapters) + 1})"
             chapters.append((0.0 if k == 0 else t, name))
             if k > 0:
                 extras.append((t, t + 3.0, name, "Title"))
