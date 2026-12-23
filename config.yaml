@@ -1,147 +1,139 @@
-# ─── AI Music Channel configuration ──────────────────────────────────────────
+# ─── Neon Ghost Radio: Hindi horror channel configuration ─────────────────────
 channel:
-  name: "Neon Ghost Radio"          # shown on videos & thumbnails — change it!
-  artist: "NGR"                     # the "artist" credited on every track
-  # false = titles, descriptions, tags, hashtags and channel art never mention AI, so viewers can
-  #         guess for themselves. YouTube's own "altered or synthetic content" flag stays on regardless
-  #         (platform requirement; it's a small note in the expanded description).
-  # true  = reveal mode: "AI Song" in titles, a "how this was made" section, AI tags, AI channel art.
+  name: "Neon Ghost Radio"            # YouTube / Instagram / Facebook display name (kept: the IG/FB posting pins use it)
+  tagline: "हिंदी हॉरर कहानियाँ • सच्ची रहस्यमयी घटनाएँ"
+  # false = titles, descriptions and tags never say "AI". YouTube's "altered or synthetic content" flag is
+  #         ALWAYS set on every upload (containsSyntheticMedia: true) — that is the AI-content disclosure.
+  # true  = also add a visible "AI-generated visuals and voice" line to every description and caption.
   disclose_ai: false
 
-# Each day picks a language (weighted) and a song type (rap vs. sung).
-languages:
-  - { code: en,       name: "English",                              weight: 45 }
-  - { code: hi,       name: "Hindi",                                weight: 30 }
-  - { code: hinglish, name: "Hinglish (Hindi mixed with English)",  weight: 25 }
-song_types: { rap: 50, sung: 50 }
+# What gets made, and when (the cron lines in .github/workflows/horror.yml must match these slots).
+schedule:
+  # Two Shorts/Reels a day; they alternate "story" and "fact" (see data/history.json).
+  short_slots_utc: [[11, 37], [15, 37]]
+  # Long videos: Mon, Wed, Fri. Friday is the weekly multi-part series (Part 1 → 2 → 3, one part per week).
+  long_slot_utc: [9, 7]
+  long_days: [0, 2, 4]          # Monday=0
+  series_day: 4                 # Friday
+  series_parts: 3
 
-# Genres rotate so the channel stays varied (no repeat within `avoid_recent`).
-# type: rap | sung.  langs: which languages it's used for (omit = all).
-genres:
-  # rap
-  - { name: "hip hop",            type: rap,  style: "boom bap hip hop, hard drums, vinyl crackle, rap" }
-  - { name: "trap",               type: rap,  style: "dark trap, 808 bass, hi-hat rolls, aggressive rap" }
-  - { name: "drill",              type: rap,  style: "drill, sliding 808, dark piano, rap" }
-  - { name: "desi hip hop",       type: rap,  langs: [hi, hinglish], style: "desi hip hop, tabla samples, dholak, hard drums, indian rap" }
-  - { name: "desi drill",         type: rap,  langs: [hi, hinglish], style: "desi drill, sliding 808, sitar sample, dark, indian rap" }
-  - { name: "gully rap",          type: rap,  langs: [hi, hinglish], style: "mumbai gully rap, raw boom bap, street, indian rap" }
-  # sung
-  - { name: "pop",                type: sung, style: "modern pop, catchy hook, bright synths, female vocals" }
-  - { name: "lo-fi",              type: sung, style: "lo-fi, mellow, jazzy chords, chill vocals" }
-  - { name: "synthwave",          type: sung, style: "80s synthwave, retro synths, gated reverb drums, dreamy vocals" }
-  - { name: "rock",               type: sung, style: "alternative rock, distorted guitars, live drums, powerful vocals" }
-  - { name: "edm",                type: sung, style: "edm, festival, big drop, four on the floor, energetic vocals" }
-  - { name: "r&b",                type: sung, style: "smooth r&b, neo soul, warm bass, silky vocals" }
-  - { name: "afrobeats",          type: sung, langs: [en], style: "afrobeats, percussive groove, warm guitar, melodic vocals" }
-  - { name: "country",            type: sung, langs: [en], style: "modern country, acoustic guitar, storytelling vocals" }
-  - { name: "bollywood romantic", type: sung, langs: [hi, hinglish], style: "bollywood romantic ballad, strings, piano, soft tabla, emotional vocals" }
-  - { name: "bollywood dance",    type: sung, langs: [hi, hinglish], style: "bollywood dance pop, dhol, punchy synths, festive, energetic vocals" }
-  - { name: "sufi rock",          type: sung, langs: [hi],           style: "sufi rock, harmonium, electric guitar, qawwali claps, soulful vocals" }
-  - { name: "lo-fi bollywood",    type: sung, langs: [hi, hinglish], style: "lo-fi bollywood, mellow, vinyl, soft sitar, chill vocals" }
-  - { name: "indie pop",          type: sung, langs: [hi, hinglish], style: "indian indie pop, acoustic guitar, warm, heartfelt vocals" }
-avoid_recent: 5
+short:
+  min_seconds: 45
+  max_seconds: 59               # Shorts/Reels must stay under a minute here
+  words: [95, 120]              # Hindi words per Short (slow delivery ≈ 1.9 words/s)
+  width: 1080
+  height: 1920
 
-song:
-  duration_seconds: 150     # target length for the AI-sung version (ACE-Step)
-
-# Music engines are tried in order until one works.
-#   ace_step  → full AI song WITH real singing/rapping (free HF ZeroGPU; needs HF_TOKEN secret)
-#   local     → beat synthesized on the runner + rapped TTS vocals (always works, lower quality)
-music:
-  # Only ACE-Step for uploads: the "local" engine (synth beat + TTS voice) is test-quality and must
-  # never be published. If ACE-Step can't make a song, that slot is skipped. Use --backend local to test.
-  #   kaggle    → ACE-Step on a free Kaggle GPU (~30 GPU-h/week; KAGGLE_USERNAME + KAGGLE_KEY secrets)
-  #   ace_step  → ACE-Step on Hugging Face's free ZeroGPU Space (small daily allowance)
-  backends: ["kaggle", "ace_step"]
-  kaggle:
-    kernel_slug: "ngr-ace-step"     # private notebook created in your Kaggle account
-    accelerator: "NvidiaTeslaT4"    # Kaggle's free GPU (T4 x2)
-    timeout_minutes: 100            # total wait for Kaggle (queue + run); GPU queues can take 30+ min
-    requeue_after_minutes: 45       # if still queued this long, clear and push again…
-    max_requeues: 1                 # …at most once (re-pushing sends us to the back of the queue)
-  ace_step:
-    spaces: ["ACE-Step/ACE-Step"]   # add duplicates/alternatives here
-    infer_steps: 60
-    guidance_scale: 15.0
-    quota_max_wait_minutes: 40      # if the free GPU quota is out, wait up to this long for it to refill
-    # Script sent to ACE-Step for Hindi lyrics: "roman" (Hinglish spelling) or "devanagari".
-    hindi_script: "roman"
-  local:
-    tts: "edge"                     # "edge" (free neural voices) → falls back to espeak-ng
-
-# Lyrics/ideas come from an LLM. Providers are tried in order; the first one
-# whose credentials exist and responds wins.
-#   gemini → Google AI Studio free tier (GEMINI_API_KEY secret) — recommended, great at Hindi
-#   groq   → Groq free tier (GROQ_API_KEY secret)
-#   github → GitHub Models via the built-in GITHUB_TOKEN (returned a bare "OK" in our tests)
-#   hf     → Hugging Face router (needs paid credits — not free)
-# If none work, a built-in song is used so the daily upload still happens.
-llm:
-  providers:
-    - { name: groq,   model: "openai/gpt-oss-120b" }       # auto-switches if Groq retires it
-    - { name: gemini, model: "gemini-3.8-flash" }
-    - { name: gemini, model: "gemini-flash-lite-latest" }   # separate daily quota, faster
-    - { name: gemini, model: "gemini-flash-latest" }
-    - { name: github, model: "openai/gpt-4.1" }
-
-video:
+long:
+  min_minutes: 8
+  max_minutes: 12
+  scenes: 11                    # chapters per long story; each has 4 "beats" (one picture per beat)
+  beats_per_scene: 4
   width: 1920
   height: 1080
-  fps: 30
-  lyrics_captions: true
-  lyric_scenes: true      # animated scenes driven by the lyrics (rain, fire, city, hearts, stars…)
 
-# Vertical 9:16 clip (best ~45 s, starting before the first chorus) for Reels and Shorts.
-reels:
-  enabled: true
-  seconds: 45
-  youtube_shorts: true        # also upload the clip as a YouTube Short
+# Free Microsoft Edge neural voices (no key). Slow and low for an eerie delivery.
+voices:
+  male:   { voice: "hi-IN-MadhurNeural", rate: "-10%", pitch: "-6Hz" }
+  female: { voice: "hi-IN-SwaraNeural",  rate: "-12%", pitch: "-4Hz" }
+  narrator_weights: { male: 65, female: 35 }
+
+# Pictures for every beat. Tried in order until one works; all free.
+#   kaggle    → SDXL on the free Kaggle GPU (KAGGLE_USERNAME + KAGGLE_KEY secrets)
+#   hf_space  → FLUX.1-schnell on a free Hugging Face Space (HF_TOKEN secret; small daily allowance)
+#   procedural→ dark fog/moon/silhouette art drawn on the runner (always works; last resort)
+images:
+  backends: ["kaggle", "hf_space", "procedural"]
+  kaggle_slug_short: "ngr-horror-short"
+  kaggle_slug_long: "ngr-horror-long"
+  kaggle_wait_minutes_short: 45   # queue + run; after this the Short falls back to hf_space
+  kaggle_wait_minutes_long: 120
+  steps: 28
+  hf_spaces: ["black-forest-labs/FLUX.1-schnell"]
+  style: >-
+    dark cinematic horror film still, Indian setting, low-key moody lighting, deep shadows, thin fog,
+    desaturated teal and amber tones, 35mm film grain, realistic, highly detailed, no text
+  negative: >-
+    text, letters, watermark, logo, signature, gore, blood, wounds, corpse, dead body, bright colors,
+    cartoon, anime, deformed, extra limbs, extra fingers, bad hands, low quality, blurry, split screen, collage
+
+# faster-whisper (CPU) times the Devanagari subtitles word by word.
+subtitles:
+  whisper_model: "small"
+  font: "Noto Sans Devanagari"     # apt: fonts-noto-core
+
+# Story / fact writing: an LLM chain (first provider whose key exists and answers wins).
+llm:
+  providers:
+    - { name: gemini, model: "gemini-3.8-flash" }
+    - { name: groq,   model: "openai/gpt-oss-120b" }       # auto-switches if Groq retires it
+    - { name: gemini, model: "gemini-flash-latest" }
+    - { name: gemini, model: "gemini-flash-lite-latest" }
+    - { name: github, model: "openai/gpt-4.1" }
+
+# Real-facts ("सच") series: every script is written ONLY from the Wikipedia article text, then fact-checked
+# against it by a second LLM pass. The article link goes in the description.
+facts:
+  wikipedia_lang: "en"
+  # Curated seed topics (English Wikipedia titles). When all are used, the LLM suggests new ones,
+  # and each suggestion must exist on Wikipedia before it is used.
+  topics:
+    - "Bhangarh Fort"
+    - "Kuldhara"
+    - "Dumas Beach"
+    - "Roopkund"
+    - "Shaniwar Wada"
+    - "Dow Hill"
+    - "Jatinga"
+    - "Agrasen ki Baoli"
+    - "Malcha Mahal"
+    - "Brij Raj Bhawan Palace"
+    - "Sleep paralysis"
+    - "Infrasound"
+    - "Exploding head syndrome"
+    - "Capgras delusion"
+    - "Cotard delusion"
+    - "Uncanny valley"
+    - "Pareidolia"
+    - "Dancing plague of 1518"
+    - "Dyatlov Pass incident"
+    - "Mary Celeste"
+    - "Taos Hum"
+    - "Tunguska event"
+    - "Lake Nyos disaster"
+    - "Oakville Blobs"
+    - "Max Headroom signal hijacking"
+    - "Voynich manuscript"
+    - "Mothman"
+    - "Wow! signal"
+    - "Bloop"
+    - "Ourang Medan"
+    - "Flannan Isles Lighthouse"
+    - "Tower of London"
+    - "Catacombs of Paris"
+    - "Island of the Dolls"
+    - "Poveglia"
+    - "Eastern State Penitentiary"
+  # Never these: recent tragedies with real, identifiable victims (no mocking, no exploitation).
+  blocked: ["Burari deaths", "Aokigahara"]
+
+youtube:
+  daily_upload_limit: 6          # default API quota ≈ 6 uploads per Pacific-time day
+  privacy: "public"
+  category_id: "24"              # Entertainment
+  made_for_kids: false
+  default_tags: ["hindi horror story", "horror story in hindi", "bhoot ki kahani", "hindi horror",
+                 "darawni kahani", "horror stories", "real horror", "bhoot", "haunted", "scary story"]
+  hashtags: ["#horrorstories", "#hindihorror", "#bhoot", "#horrorstory", "#darawnikahani", "#scary"]
+  # Optional line added to every description (Hindi), e.g. a comment prompt
+  engagement_line: "आपके साथ कभी ऐसा कुछ हुआ है? कमेंट में ज़रूर बताइए 👇"
 
 instagram:
   enabled: true
-  username: "neonghost.radio"   # ONLY this account is ever posted to (the token may reach others)               # needs IG_USER_ID + IG_ACCESS_TOKEN secrets (see branding/INSTAGRAM_SETUP.md)
+  username: "neonghost.radio"    # ONLY this account is ever posted to (the token may reach others)
   graph_version: "v23.0"
-  hashtags: ["#newmusic", "#reels", "#music", "#song", "#lyrics", "#musicreels"]
+  hashtags: ["#horrorstories", "#hindihorror", "#bhoot", "#reels", "#horror", "#scary", "#darawnikahani"]
 
 facebook:
   enabled: true
-  page_name: "Neon Ghost Radio" # ONLY this Page is ever posted to               # posts the reel to the Facebook Page too (token needs pages_manage_posts)
-
-youtube:
-  daily_upload_limit: 6       # default API quota ≈ 6 uploads per Pacific-time day; runs skip when it's used
-  privacy: "public"           # public | unlisted | private
-  category_id: "10"           # 10 = Music
-  made_for_kids: false
-  default_tags: ["new music", "music video", "new song", "original song", "lyrics video"]
-  ai_tags: ["ai music", "ai generated song", "ai song"]        # added only when disclose_ai is true
-  # Optional line added to every description, e.g. "Real voice or AI? 🤔 Comment your guess 👇"
-  engagement_line: ""
-
-# ─── Desi hero shorts (hero_main.py / hero-video.yml) ───────────────────────────
-# An ORIGINAL character (no Batman/DC/Marvel): funny village superhero mini-episodes, 30-45 s, vertical.
-hero:
-  name: "Captain Gamchha"
-  series_tag: "#CaptainGamchha"
-  # Pasted into every image prompt so the hero looks the same in every shot.
-  look: >-
-    Captain Gamchha, a muscular Indian village strongman in his thirties with a thick curled black moustache,
-    slicked-back black hair and a red tilak on his forehead, wearing a white wrap shirt with a white sash,
-    a red-and-orange checked gamchha towel draped over both shoulders like a superhero cape,
-    a loose mustard-yellow dhoti and brown leather sandals
-  look_short: "Captain Gamchha, muscular Indian village strongman, thick curled black moustache, no beard, bare head, red tilak, white wrap shirt, red checked gamchha over both shoulders, mustard-yellow dhoti"
-  setting_short: "Indian village, mud houses, mustard fields"
-  cast:
-    - "Toofan: his ride, a huge black water buffalo with golden painted horns, a red saddle cloth and a brass bell (the 'Toofan Express')"
-    - "Chhotu: his sidekick, a small white baby goat (a goat, not a cow) with small horns and a beard, wearing tiny round goggles"
-    - "Lala Laalchi: the recurring villain, a fat greedy moneylender with a thin moustache, gold chains and a shiny umbrella"
-    - "Villagers of Rampur: chai-stall owner Pappu, Dadi with a walking stick, kids, the panchayat"
-  setting: "Rampur, a village in Uttar Pradesh: mud-brick houses, mustard fields, a hand pump, a chai stall, tractors, a banyan tree"
-  style: "3D animated movie still, cinematic lighting, vibrant colors, expressive faces, highly detailed"
-  negative: "blurry, deformed, extra limbs, bad hands, text, watermark, logo, batman, bat symbol, mask, low quality, split screen, collage, multiple panels, border"
-  shots: 7                     # images/clips per episode (≈5 s each)
-  catchphrase: "Gaon ki raksha, gamchhe ki kasam!"
-  kaggle_slug: "ngr-hero"
-  video_model: true            # animate shots with LTX-Video on Kaggle (falls back to camera moves if it fails)
-  youtube_category_id: "23"    # Comedy
-  default_tags: ["captain gamchha", "desi superhero", "desi comedy", "funny video", "village comedy", "shorts"]
-  hashtags: ["#CaptainGamchha", "#desisuperhero", "#desicomedy", "#funny", "#reels", "#shorts"]
+  page_name: "Neon Ghost Radio"  # ONLY this Page is ever posted to

@@ -9,8 +9,7 @@ import time
 import requests
 
 ENDPOINTS = {
-    # Hugging Face Inference Providers router: OpenAI-compatible, reuses the HF_TOKEN
-    # the singing step already needs (free monthly credits cover ~1 song/day easily).
+    # Hugging Face Inference Providers router: OpenAI-compatible (needs HF credits; not in the default chain).
     "hf": ("https://router.huggingface.co/v1/chat/completions", "HF_TOKEN"),
     # GitHub Models: free, authenticated by the GITHUB_TOKEN every Actions run gets
     # (the workflow needs `permissions: models: read`).
@@ -46,7 +45,8 @@ def _pick_model(provider: str, key: str) -> str | None:
     return chat[0] if chat else None
 
 
-def chat_json(providers: list[dict], system: str, user: str, temperature: float = 1.0) -> dict:
+def chat_json(providers: list[dict], system: str, user: str, temperature: float = 1.0,
+              max_tokens: int = 4096) -> dict:
     """Ask each provider in turn for a JSON object; return the first valid one."""
     errors = []
     for p in providers:
@@ -62,7 +62,7 @@ def chat_json(providers: list[dict], system: str, user: str, temperature: float 
             body = {
                 "model": p["model"],
                 "temperature": temperature,
-                "max_tokens": 4096,
+                "max_tokens": max_tokens,
                 "messages": [{"role": "system", "content": system},
                              {"role": "user", "content": user}],
             }

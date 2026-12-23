@@ -1,6 +1,6 @@
 name: Check Kaggle
 
-# Shows whether the Kaggle key works and how much free GPU time is left. Makes no song.
+# Shows whether the Kaggle key works and how much free GPU time is left. Makes nothing.
 on:
   workflow_dispatch:
 
@@ -23,5 +23,6 @@ jobs:
           echo "== who am I"; kaggle config view 2>&1 | grep -iv key || true
           echo "== GPU quota"; kaggle quota 2>&1 || true
           echo "== my notebooks"; kaggle kernels list --mine 2>&1 | head -20 || true
-          echo "== ngr-ace-step status"; kaggle kernels status "$KAGGLE_USERNAME/ngr-ace-step" 2>&1 || true
-          echo "== ngr-ace-step log (tail)"; kaggle kernels logs "$KAGGLE_USERNAME/ngr-ace-step" 2>&1 | tail -40 || true
+          for k in ngr-horror-short ngr-horror-long; do
+            echo "== $k status"; kaggle kernels status "$KAGGLE_USERNAME/$k" 2>&1 || true
+          done
