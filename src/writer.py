@@ -57,13 +57,22 @@ def _recent(history: list[dict], kinds: tuple, n: int = 60) -> list[str]:
     return [h.get("topic") or h.get("title", "") for h in history if h.get("kind") in kinds][-n:]
 
 
+MOODS = ("calm", "curious", "tense", "fast", "whisper", "reveal")
+DELIVERY = """Delivery: tell it like a gripping storyteller sitting with friends at night, not a newsreader. Give every
+beat a "mood" that sets how the narrator speaks it: "curious" (intriguing hook or question, drawing people in),
+"calm" (setting the scene), "tense" (dread building), "fast" (panic, running, things happening quickly),
+"whisper" (a secret or a creepy small detail, said softly), "reveal" (the twist or the punch line, slow and low).
+Vary the moods like a real story's rhythm. Use "..." inside a line where the narrator should pause for effect."""
+
+
 def _clean_beats(beats, min_n=3) -> list[dict]:
     out = []
     for b in beats or []:
         t = re.sub(r"\s+", " ", str(b.get("text") or "")).strip()
         v = str(b.get("visual") or "").strip()
+        m = str(b.get("mood") or "").strip().lower()
         if t and v:
-            out.append({"text": t, "visual": v})
+            out.append({"text": t, "visual": v, **({"mood": m} if m in MOODS else {})})
     if len(out) < min_n:
         raise ValueError(f"script has only {len(out)} usable beats")
     return out
@@ -89,7 +98,7 @@ JSON_SHORT = """{
   "thumb_text": "2-3 Hindi words for the cover",
   "topic": "one-line English summary (used to avoid repeats)",
   "characters": [{"name": "English name used in visuals", "look": "English: age, face, clothes (max 20 words)"}],
-  "beats": [{"text": "Hindi narration, 13-19 words", "visual": "English picture prompt"}],
+  "beats": [{"text": "Hindi narration, 13-19 words", "mood": "curious|calm|tense|fast|whisper|reveal", "visual": "English picture prompt"}],
   "description": "2 Hindi sentences for YouTube/Instagram",
   "tags": ["6-8 English or Hinglish search tags"],
   "ambience": "rain | wind | night | static"
@@ -105,7 +114,9 @@ def story_short(cfg: dict, history: list[dict]) -> dict:
 Inspiration (use loosely): {seed}
 Do NOT repeat these earlier stories: {"; ".join(used[-40:]) or "none"}
 Total narration {lo}-{hi} Hindi words in 8-10 beats. Beat 1 is a gripping hook (a question or a shocking line).
-The last beat is a chilling twist that makes people comment. Return JSON:
+The last beat is a chilling twist that makes people comment.
+{DELIVERY}
+Return JSON:
 {JSON_SHORT}"""
     for attempt in range(3):
         spec = chat_json(cfg["llm"]["providers"], SYSTEM_STORY, user, temperature=1.0)
@@ -168,7 +179,9 @@ def fact_short(cfg: dict, history: list[dict]) -> dict:
 Write a 50-second Hindi "सच" video script about this topic using ONLY facts from the SOURCE above.
 Total narration {lo}-{hi} Hindi words in 8-10 beats. Beat 1 is a gripping hook. Make it eerie with atmosphere
 and the real details (place, year, what was found / reported), and frame legends as legends. End with a line
-that makes people comment. Return JSON:
+that makes people comment.
+{DELIVERY}
+Return JSON:
 {JSON_SHORT}"""
         for attempt in range(3):
             spec = chat_json(cfg["llm"]["providers"], SYSTEM_FACT, user, temperature=0.7)
@@ -219,7 +232,8 @@ The story so far ends with: …{so_far or "(this is the beginning)"}
 
 Now write chapters {i + 1}-{i + len(batch)} in full. Each chapter has exactly {per} beats; each beat's "text" is
 24-30 Hindi words of gripping, atmospheric narration (dialogue inside narration is fine). Keep continuity.
-Return JSON: {{"scenes": [{{"title": "...", "beats": [{{"text": "...", "visual": "..."}}]}}]}}""",
+{DELIVERY}
+Return JSON: {{"scenes": [{{"title": "...", "beats": [{{"text": "...", "mood": "...", "visual": "..."}}]}}]}}""",
                        temperature=0.9, max_tokens=8000)
         got = res.get("scenes", [])
         for k, s in enumerate(batch):

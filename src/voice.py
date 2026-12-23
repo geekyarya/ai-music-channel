@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import subprocess
 
 import numpy as np
@@ -39,50 +40,102 @@ def _trim(x: np.ndarray, thr: float = 0.004) -> np.ndarray:
 
 
 # ─── narration ────────────────────────────────────────────────────────────────
-def _tts(texts: list[str], v: dict, tmp: str) -> list[np.ndarray]:
+# How the storyteller speaks each kind of beat: (rate change %, pitch change Hz, loudness, pause after s).
+# Changes are added to the voice's base rate/pitch from config.yaml.
+MOOD = {
+    "calm":    (-4, 0, 1.00, 0.40),
+    "curious": (-8, 3, 1.00, 0.55),
+    "tense":   (6, -2, 0.92, 0.35),
+    "fast":    (20, 2, 1.05, 0.25),
+    "whisper": (-14, -3, 0.55, 0.60),
+    "reveal":  (-22, -8, 1.08, 0.95),
+}
+PAUSE = 0.45  # a "..." inside a line
+
+
+def mood_of(beats: list[dict], i: int) -> str:
+    """The writer's mood for the beat, or a sensible guess (hook → curious, last → reveal)."""
+    m = beats[i].get("mood")
+    if m in MOOD:
+        return m
+    t = beats[i]["text"]
+    if i == len(beats) - 1:
+        return "reveal"
+    if i == 0 or t.rstrip().endswith("?"):
+        return "curious"
+    return "calm" if i < len(beats) / 3 else "tense"
+
+
+def _num(x: str, unit: str) -> int:
+    return int(str(x).replace(unit, "").replace("+", "") or 0)
+
+
+def _tts(items: list[tuple[str, str, str, float]], voice: str, tmp: str) -> list[np.ndarray]:
+    """items: (text, rate, pitch, volume) → one trimmed clip each."""
     import edge_tts
 
-    async def one(i, text, sem):
-        p = os.path.join(tmp, f"beat_{i:03d}.mp3")
+    async def one(i, it, sem):
+        text, rate, pitch, _ = it
+        p = os.path.join(tmp, f"tts_{i:03d}.mp3")
         async with sem:
             for attempt in range(5):
                 try:
-                    await edge_tts.Communicate(text, v["voice"], rate=v.get("rate", "+0%"),
-                                               pitch=v.get("pitch", "+0Hz")).save(p)
+                    await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save(p)
                     if os.path.getsize(p) > 1000:
                         return p
                 except Exception as e:  # noqa: BLE001
-                    print(f"   edge-tts retry {attempt + 1} for beat {i}: {type(e).__name__}")
+                    print(f"   edge-tts retry {attempt + 1} for line {i}: {type(e).__name__}")
                 await asyncio.sleep(2 + 4 * attempt)
-        print(f"   ! edge-tts failed for beat {i}; using espeak-ng (lower quality)")
-        p = os.path.join(tmp, f"beat_{i:03d}.wav")
+        print(f"   ! edge-tts failed for line {i}; using espeak-ng (lower quality)")
+        p = os.path.join(tmp, f"tts_{i:03d}.wav")
         subprocess.run(["espeak-ng", "-v", "hi", "-s", "135", "-p", "35", "-w", p, text], check=True)
         return p
 
     async def go():
         sem = asyncio.Semaphore(4)
-        return await asyncio.gather(*(one(i, t, sem) for i, t in enumerate(texts)))
+        return await asyncio.gather(*(one(i, it, sem) for i, it in enumerate(items)))
 
-    return [_trim(decode(p)) for p in asyncio.run(go())]
+    return [_trim(decode(p)) * it[3] for p, it in zip(asyncio.run(go()), items)]
 
 
 def narrate(beats: list[dict], v: dict, tmp: str, lead: float = 0.6, tail: float = 1.6) -> dict:
-    """Synthesize every beat, join them with pauses (longer between chapters).
-    Returns {"wav": dry voice path, "times": [(start, end) per beat], "total": seconds}."""
-    clips = _tts([b["text"] for b in beats], v, tmp)
+    """Synthesize every beat in its mood (speed, pitch, loudness), with dramatic pauses at "..." and longer
+    breaths between chapters. Returns {"wav": dry voice path, "times": [(start, end) per beat], "total": s}."""
+    base_rate, base_pitch = _num(v.get("rate", "+0%"), "%"), _num(v.get("pitch", "+0Hz"), "Hz")
+    items, owner, moods = [], [], []
+    for i, b in enumerate(beats):
+        m = mood_of(beats, i)
+        moods.append(m)
+        dr, dp, vol, _ = MOOD[m]
+        for piece in [x.strip(" ,") for x in re.split(r"\.{3,}|…", b["text"])]:
+            if piece:
+                items.append((piece, f"{base_rate + dr:+d}%", f"{base_pitch + dp:+d}Hz", vol))
+                owner.append(i)
+    clips = _tts(items, v["voice"], tmp)
     parts, times, t = [np.zeros(int(lead * SR), np.float32)], [], lead
-    for i, (b, c) in enumerate(zip(beats, clips)):
-        times.append((t, t + len(c) / SR))
-        parts.append(c)
-        t += len(c) / SR
+    for i, b in enumerate(beats):
+        mine = [c for c, o in zip(clips, owner) if o == i]
+        start = t
+        for k, c in enumerate(mine):
+            if k:
+                parts.append(np.zeros(int(PAUSE * SR), np.float32))
+                t += PAUSE
+            parts.append(c)
+            t += len(c) / SR
+        times.append((start, t))
         if i + 1 < len(beats):
-            gap = 0.9 if beats[i + 1].get("scene", 0) != b.get("scene", 0) else 0.38
+            gap = MOOD[moods[i]][3]
+            if beats[i + 1].get("scene", 0) != b.get("scene", 0):
+                gap = max(gap, 1.0)
+            if moods[i + 1] == "reveal":  # hold the breath before the twist
+                gap += 0.35
             parts.append(np.zeros(int(gap * SR), np.float32))
             t += gap
     parts.append(np.zeros(int(tail * SR), np.float32))
     x = np.concatenate(parts)
     x /= max(1e-6, np.abs(x).max() / 0.9)
     path = write_wav(os.path.join(tmp, "voice_dry.wav"), x)
+    print("   delivery: " + " ".join(moods))
     return {"wav": path, "times": times, "total": len(x) / SR}
 
 
