@@ -29,6 +29,10 @@ on:
         description: "Post the video an earlier run made instead of making a new one (that run's ID)"
         required: false
         default: ""
+      meta_only:
+        description: "With publish_run: post only the Instagram/Facebook Reels (already on YouTube)"
+        type: boolean
+        default: false
       trim_right:
         description: "With publish_run: crop this many px off the right edge (0 = none)"
         required: false
@@ -95,12 +99,14 @@ jobs:
           IN_UPLOAD: ${{ inputs.upload }}
           IN_PUBLISH_RUN: ${{ inputs.publish_run }}
           IN_TRIM: ${{ inputs.trim_right }}
+          IN_META_ONLY: ${{ inputs.meta_only }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -n "$IN_PUBLISH_RUN" ]; then
             gh run download "$IN_PUBLISH_RUN" -R "$GITHUB_REPOSITORY" -D published
             DIR=$(dirname "$(find published -name video.mp4 | head -1)")
             ARGS=(--publish "$DIR" --trim-right "${IN_TRIM:-0}")
+            [ "$IN_META_ONLY" = "true" ] && ARGS+=(--meta-only)
             [ "$IN_UPLOAD" = "true" ] || ARGS+=(--no-upload)
             echo "running: ${ARGS[*]}"
             python -u src/main.py "${ARGS[@]}"
@@ -150,6 +156,8 @@ jobs:
           except FileNotFoundError:
               hist = []
           if not hist or hist[-1] != mine:
+              if mine.get("instagram") or mine.get("facebook"):  # a Reels-only repost replaces its old entry
+                  hist = [h for h in hist if h.get("topic") != mine.get("topic")]
               hist.append(mine)
           json.dump(hist, open("data/history.json", "w"), ensure_ascii=False, indent=2)
           PY

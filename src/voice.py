@@ -66,7 +66,7 @@ def _tts(texts: list[str], v: dict, tmp: str) -> list[np.ndarray]:
     return [_trim(decode(p)) for p in asyncio.run(go())]
 
 
-def narrate(beats: list[dict], v: dict, tmp: str, lead: float = 0.5, tail: float = 1.4) -> dict:
+def narrate(beats: list[dict], v: dict, tmp: str, lead: float = 0.6, tail: float = 1.6) -> dict:
     """Synthesize every beat, join them with pauses (longer between chapters).
     Returns {"wav": dry voice path, "times": [(start, end) per beat], "total": seconds}."""
     clips = _tts([b["text"] for b in beats], v, tmp)
@@ -76,7 +76,7 @@ def narrate(beats: list[dict], v: dict, tmp: str, lead: float = 0.5, tail: float
         parts.append(c)
         t += len(c) / SR
         if i + 1 < len(beats):
-            gap = 0.75 if beats[i + 1].get("scene", 0) != b.get("scene", 0) else 0.28
+            gap = 0.9 if beats[i + 1].get("scene", 0) != b.get("scene", 0) else 0.38
             parts.append(np.zeros(int(gap * SR), np.float32))
             t += gap
     parts.append(np.zeros(int(tail * SR), np.float32))
@@ -96,9 +96,16 @@ def retime(nar: dict, tempo: float, tmp: str) -> dict:
 
 
 def eerie(dry_wav: str, out: str) -> str:
-    """Natural voice: only a rumble cut and gentle levelling (no echo, no pitch or EQ colouring)."""
-    _run(["ffmpeg", "-y", "-loglevel", "error", "-i", dry_wav, "-af",
-          "highpass=f=60,acompressor=threshold=-18dB:ratio=2:attack=15:release=250", out])
+    """Horror narrator: the clear voice in front, a quiet octave-ish lower double underneath (menace),
+    a soft breathy top, and a short cold-room echo. Kept subtle so every word stays clear."""
+    _run(["ffmpeg", "-y", "-loglevel", "error", "-i", dry_wav, "-filter_complex",
+          "[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=mono,asplit=3[a][b][c];"
+          "[b]asetrate=48000*0.80,aresample=48000,atempo=1.25,lowpass=f=2500,volume=0.30[low];"
+          "[c]highpass=f=4500,volume=0.35[air];"
+          "[a][low][air]amix=inputs=3:normalize=0,"
+          "highpass=f=70,lowpass=f=9000,equalizer=f=160:t=q:w=1:g=2.5,"
+          "aecho=0.85:0.5:45|95|170:0.20|0.12|0.07,"
+          "acompressor=threshold=-20dB:ratio=3:attack=10:release=220", out])
     return out
 
 

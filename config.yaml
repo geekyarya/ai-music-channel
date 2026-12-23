@@ -20,7 +20,7 @@ schedule:
 short:
   min_seconds: 45
   max_seconds: 59               # Shorts/Reels must stay under a minute here
-  words: [170, 200]             # Hindi words per Short (1.5× natural delivery ≈ 3.9 words/s)
+  words: [135, 160]             # Hindi words per Short (1.2× horror delivery ≈ 3.1 words/s)
   width: 1080
   height: 1920
 
@@ -34,9 +34,9 @@ long:
 
 # Free Microsoft Edge neural voices (no key). Slow and low for an eerie delivery.
 voices:
-  # natural, unprocessed neural voices at 1.5× speed (+50%); no pitch shift, no echo
-  male:   { voice: "hi-IN-MadhurNeural", rate: "+50%", pitch: "+0Hz" }
-  female: { voice: "hi-IN-SwaraNeural",  rate: "+50%", pitch: "+0Hz" }
+  # horror storyteller: 1.2× (+20%), a little deeper; src/voice.py adds a low undertone and a cold-room echo
+  male:   { voice: "hi-IN-MadhurNeural", rate: "+20%", pitch: "-8Hz" }
+  female: { voice: "hi-IN-SwaraNeural",  rate: "+20%", pitch: "-5Hz" }
   narrator_weights: { male: 65, female: 35 }
 
 # Pictures for every beat. Tried in order until one works; all free.

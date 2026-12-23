@@ -13,7 +13,7 @@ from llm import chat_json
 
 RULES = """Language: natural spoken Hindi (Hindustani) in Devanagari script only. Everyday English words Indians use
 (phone, hostel, highway, torch) are fine but write them in Devanagari. Short, clear sentences that sound good read
-aloud at a brisk, natural storyteller pace. Numbers as words or digits, no symbols.
+aloud by a horror storyteller. Numbers as words or digits, no symbols.
 Content rules (strict): family-friendly horror — suspense, dread, atmosphere, the unexplained. NO gore, blood,
 wounds, torture, self-harm or suicide details, sexual content, or cruelty to animals. Never mock or blame real
 victims; speak respectfully of real deaths. No real living people, no politicians, no caste or religion bashing,
@@ -89,7 +89,7 @@ JSON_SHORT = """{
   "thumb_text": "2-3 Hindi words for the cover",
   "topic": "one-line English summary (used to avoid repeats)",
   "characters": [{"name": "English name used in visuals", "look": "English: age, face, clothes (max 20 words)"}],
-  "beats": [{"text": "Hindi narration, 15-22 words", "visual": "English picture prompt"}],
+  "beats": [{"text": "Hindi narration, 13-19 words", "visual": "English picture prompt"}],
   "description": "2 Hindi sentences for YouTube/Instagram",
   "tags": ["6-8 English or Hinglish search tags"],
   "ambience": "rain | wind | night | static"
@@ -218,7 +218,7 @@ Full chapter plan: {"; ".join(f"{k + 1}. {s['title']}: {s['summary']}" for k, s 
 The story so far ends with: …{so_far or "(this is the beginning)"}
 
 Now write chapters {i + 1}-{i + len(batch)} in full. Each chapter has exactly {per} beats; each beat's "text" is
-30-38 Hindi words of gripping, atmospheric narration (dialogue inside narration is fine). Keep continuity.
+24-30 Hindi words of gripping, atmospheric narration (dialogue inside narration is fine). Keep continuity.
 Return JSON: {{"scenes": [{{"title": "...", "beats": [{{"text": "...", "visual": "..."}}]}}]}}""",
                        temperature=0.9, max_tokens=8000)
         got = res.get("scenes", [])

@@ -219,6 +219,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--kind", choices=["short", "long"])
     ap.add_argument("--publish", metavar="DIR", help="post an already-made video (a dry run's artifact folder)")
+    ap.add_argument("--meta-only", action="store_true",
+                    help="with --publish: post only to Instagram/Facebook (it is already on YouTube)")
     ap.add_argument("--trim-right", type=int, default=0, help="with --publish: crop N px off the right edge")
     ap.add_argument("--short-type", choices=["auto", "story", "fact"], default="auto")
     ap.add_argument("--series", choices=["auto", "yes", "no"], default="auto")
@@ -276,7 +278,9 @@ def publish(args, cfg, history, spec, meta, video, thumb, total, images, out):
     if args.no_upload:
         print("⏭  dry run: nothing uploaded")
     else:
-        if not youtube.have_credentials():
+        if getattr(args, "meta_only", False):
+            video_id = next((h.get("video_id") for h in history if h.get("topic") == spec["topic"]), None)
+        elif not youtube.have_credentials():
             errors.append("YouTube secrets missing")
         else:
             try:
@@ -335,12 +339,18 @@ def publish_existing(args, cfg, history):
                         f"crop=iw-{args.trim_right}:ih:0:0,scale=1080:1920,setsar=1", "-c:v", "libx264", "-crf", "19",
                         "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "copy", fixed], check=True)
         video = fixed
-    if any(h.get("topic") == spec["topic"] and (h.get("video_id") or h.get("instagram")) for h in history):
+    old = [h for h in history if h.get("topic") == spec["topic"]]
+    if args.meta_only:
+        if any(h.get("instagram") for h in old):
+            print(f"::notice::Already on Instagram: {spec['title']}")
+            return
+        history[:] = [h for h in history if h.get("topic") != spec["topic"]]  # replaced by the entry below
+    elif any(h.get("video_id") or h.get("instagram") for h in old):
         print(f"::notice::Already posted: {spec['title']}")
         return
     kind = "short" if spec["kind"].startswith("short") else "long"
     args.kind = kind
-    reason = None if args.no_upload else should_skip(history, cfg, kind)
+    reason = None if args.no_upload or args.meta_only else should_skip(history, cfg, kind)
     if reason:
         print(f"::notice::Not publishing: {reason}")
         return
