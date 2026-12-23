@@ -279,7 +279,7 @@ def publish(args, cfg, history, spec, meta, video, thumb, total, images, out):
         print("⏭  dry run: nothing uploaded")
     else:
         if getattr(args, "meta_only", False):
-            video_id = next((h.get("video_id") for h in history if h.get("topic") == spec["topic"]), None)
+            video_id = getattr(args, "known_video_id", None)
         elif not youtube.have_credentials():
             errors.append("YouTube secrets missing")
         else:
@@ -344,6 +344,7 @@ def publish_existing(args, cfg, history):
         if any(h.get("instagram") for h in old):
             print(f"::notice::Already on Instagram: {spec['title']}")
             return
+        args.known_video_id = next((h.get("video_id") for h in old if h.get("video_id")), None)
         history[:] = [h for h in history if h.get("topic") != spec["topic"]]  # replaced by the entry below
     elif any(h.get("video_id") or h.get("instagram") for h in old):
         print(f"::notice::Already posted: {spec['title']}")
