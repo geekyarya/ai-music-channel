@@ -22,12 +22,21 @@ on:
         description: "Picture engines to try (blank = config order: kaggle, hf_space, procedural)"
         required: false
         default: ""
+      publish_run:
+        description: "Post the video an earlier run made instead of making a new one (that run's ID)"
+        required: false
+        default: ""
+      trim_right:
+        description: "With publish_run: crop this many px off the right edge (0 = none)"
+        required: false
+        default: "0"
       upload:
         description: "Upload (off = dry run: make everything, post nothing)"
         type: boolean
         default: false
 
 permissions:
+  actions: read     # download an earlier run's artifact (publish_run)
   contents: write   # commit data/history.json
   models: read      # free GitHub Models LLM via GITHUB_TOKEN (last fallback)
 
@@ -81,7 +90,19 @@ jobs:
           IN_SERIES: ${{ inputs.series }}
           IN_IMAGES: ${{ inputs.images }}
           IN_UPLOAD: ${{ inputs.upload }}
+          IN_PUBLISH_RUN: ${{ inputs.publish_run }}
+          IN_TRIM: ${{ inputs.trim_right }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          if [ -n "$IN_PUBLISH_RUN" ]; then
+            gh run download "$IN_PUBLISH_RUN" -R "$GITHUB_REPOSITORY" -D published
+            DIR=$(dirname "$(find published -name video.mp4 | head -1)")
+            ARGS=(--publish "$DIR" --trim-right "${IN_TRIM:-0}")
+            [ "$IN_UPLOAD" = "true" ] || ARGS+=(--no-upload)
+            echo "running: ${ARGS[*]}"
+            python -u src/main.py "${ARGS[@]}"
+            exit 0
+          fi
           if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
             KIND=short; [ "$IN_SCHEDULE" = "7 9 * * 1,3,5" ] && KIND=long
             ARGS=(--kind "$KIND")

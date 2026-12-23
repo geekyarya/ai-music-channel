@@ -215,7 +215,9 @@ def make(spec: dict, cfg: dict, out: str, images_backends=None) -> dict:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--kind", choices=["short", "long"], required=True)
+    ap.add_argument("--kind", choices=["short", "long"])
+    ap.add_argument("--publish", metavar="DIR", help="post an already-made video (a dry run's artifact folder)")
+    ap.add_argument("--trim-right", type=int, default=0, help="with --publish: crop N px off the right edge")
     ap.add_argument("--short-type", choices=["auto", "story", "fact"], default="auto")
     ap.add_argument("--series", choices=["auto", "yes", "no"], default="auto")
     ap.add_argument("--no-upload", action="store_true")
@@ -226,6 +228,10 @@ def main():
     with open(os.path.join(ROOT, "config.yaml")) as fh:
         cfg = yaml.safe_load(fh)
     history = load_history()
+    if args.publish:
+        return publish_existing(args, cfg, history)
+    if not args.kind:
+        ap.error("--kind is required")
     if not args.no_upload:
         reason = should_skip(history, cfg, args.kind)
         if reason:
@@ -259,6 +265,11 @@ def main():
                   fh, ensure_ascii=False, indent=1)
     print(f"   video: {made['total']:.1f}s, images {made['images']}")
 
+    publish(args, cfg, history, spec, meta, made["video"], made["thumb"], made["total"], made["images"], out)
+
+
+def publish(args, cfg, history, spec, meta, video, thumb, total, images, out):
+    """Upload (unless --no-upload), append the history entry, exit 1 if any platform failed."""
     errors, video_id, ig, fb = [], None, None, None
     if args.no_upload:
         print("⏭  dry run: nothing uploaded")
@@ -268,7 +279,7 @@ def main():
         else:
             try:
                 print("📤 YouTube…")
-                video_id = youtube.upload(made["video"], None if args.kind == "short" else made["thumb"],
+                video_id = youtube.upload(video, None if args.kind == "short" else thumb,
                                           meta["title"], meta["description"], meta["tags"], cfg, language="hi")
             except Exception as e:  # noqa: BLE001
                 errors.append(f"YouTube: {e}")
@@ -278,19 +289,19 @@ def main():
             if cfg["instagram"].get("enabled", True) and instagram.have_credentials():
                 try:
                     print("📤 Instagram Reel…")
-                    ig = instagram.post_reel(made["video"], meta["caption"], cfg)
+                    ig = instagram.post_reel(video, meta["caption"], cfg)
                 except Exception as e:  # noqa: BLE001
                     errors.append(f"Instagram: {e}")
             if cfg["facebook"].get("enabled", True) and facebook.have_credentials():
                 try:
                     print("📤 Facebook Reel…")
-                    fb = facebook.post_reel(made["video"], meta["caption"], cfg)
+                    fb = facebook.post_reel(video, meta["caption"], cfg)
                 except Exception as e:  # noqa: BLE001
                     errors.append(f"Facebook: {e}")
 
     entry = {"date": dt.date.today().isoformat(), "ts": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
              "kind": spec["kind"], "title": spec["title"], "topic": spec["topic"], "seed": spec.get("seed", ""),
-             "seconds": round(made["total"]), "images": made["images"], "video_id": video_id,
+             "seconds": round(total), "images": images, "video_id": video_id,
              "instagram": ig, "facebook": fb}
     for k in ("wiki_title", "source_url"):
         if spec.get(k):
@@ -306,6 +317,35 @@ def main():
     print(f"🎉 done → {out}")
     if errors:
         sys.exit(1)
+
+
+def publish_existing(args, cfg, history):
+    """--publish DIR: post a video that an earlier dry run already made (DIR holds video.mp4, script.json,
+    metadata.json, as in the horror-N artifact), so exactly what was reviewed goes out."""
+    d = args.publish
+    spec = json.load(open(os.path.join(d, "script.json")))
+    meta = json.load(open(os.path.join(d, "metadata.json")))
+    video = os.path.join(d, "video.mp4")
+    if args.trim_right:  # cover a bad edge strip from an older render: crop it and scale back
+        import subprocess
+        fixed = os.path.join(d, "video_fixed.mp4")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-vf",
+                        f"crop=iw-{args.trim_right}:ih:0:0,scale=1080:1920,setsar=1", "-c:v", "libx264", "-crf", "19",
+                        "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "copy", fixed], check=True)
+        video = fixed
+    if any(h.get("topic") == spec["topic"] and (h.get("video_id") or h.get("instagram")) for h in history):
+        print(f"::notice::Already posted: {spec['title']}")
+        return
+    kind = "short" if spec["kind"].startswith("short") else "long"
+    args.kind = kind
+    reason = None if args.no_upload else should_skip(history, cfg, kind)
+    if reason:
+        print(f"::notice::Not publishing: {reason}")
+        return
+    thumb = os.path.join(d, "thumbnail.jpg")
+    print(f"📦 publishing reviewed video: [{spec['kind']}] {spec['title']}")
+    publish(args, cfg, history, spec, meta, video, thumb if os.path.exists(thumb) else None,
+            meta.get("seconds", 0), meta.get("images", {}), d)
 
 
 if __name__ == "__main__":
