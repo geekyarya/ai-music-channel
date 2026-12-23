@@ -7,11 +7,11 @@ account linked to a **Facebook Page**, and a Meta developer app. All free, no ca
 ## 1. Instagram professional account
 1. Create the Instagram account (e.g. `@neonghostradio`). Use `branding/avatar.png` as the profile picture.
 2. Instagram → **Settings and activity → Account type and tools → Switch to professional account**
-   → **Creator** → category **Musician/band** (or Artist).
-3. Bio idea: `New song every day 🌙 English • Hindi • Hinglish` and the YouTube channel link.
+   → **Creator** → category **Digital creator** (or Entertainment website).
+3. Bio idea: `हिंदी हॉरर कहानियाँ • सच्ची रहस्यमयी घटनाएँ 👻 रोज़ 2 Reels` and the YouTube channel link.
 
 ## 2. Facebook Page linked to it
-1. <https://www.facebook.com/pages/create> → name **Neon Ghost Radio**, category Musician/Band.
+1. <https://www.facebook.com/pages/create> → name **Neon Ghost Radio**, category Entertainment website.
 2. Link Instagram: on the Page → **Settings → Linked accounts → Instagram → Connect**
    (or in Instagram: **Accounts Center → Accounts → Add accounts**).
 

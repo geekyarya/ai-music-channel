@@ -1,122 +1,101 @@
-# 🎵 AI Music Channel: fully automated, 100% free
+# 👻 Neon Ghost Radio: fully automated Hindi horror channel, 100% free
 
-Three times a day (10:07 AM, 3:07 PM, 8:07 PM India time), GitHub Actions:
+GitHub Actions makes and posts everything:
 
-1. **Writes an original song in English, Hindi or Hinglish, sometimes rap, sometimes a sung song.** An LLM picks a concept and writes lyrics, hook, tempo, key, mood, a visual style and a color palette. Genres rotate: rap, trap, drill, lo-fi, pop, rock, EDM, R&B, synthwave, afrobeats, country, and so on.
-2. **Makes the music with real AI vocals** using [ACE-Step](https://github.com/ace-step/ACE-Step), an open-source text-to-song model, on a free Hugging Face GPU.
-3. **Renders a 1080p music video.** It's audio-reactive (tunnel, plasma, kaleidoscope, starfield, synthwave grid, or light waves), uses the song's palette, pulses with the bass, and shows karaoke lyrics synced with Whisper.
-4. **Makes a thumbnail and uploads to YouTube** with title, lyrics, tags, and the AI-content disclosure.
-5. **Cuts a 45-second vertical reel** (from just before the first chorus) and posts it as a **YouTube Short** and an **Instagram Reel** (setup: [branding/INSTAGRAM_SETUP.md](branding/INSTAGRAM_SETUP.md)).
-6. **Logs it** in `data/history.json` so it doesn't repeat genres or themes.
+| What | When (IST) | Format |
+|---|---|---|
+| **Short / Reel** — alternates a *horror story* and a *real horror fact* ("सच") | every day, ~17:45 and ~21:45 | 45–60 s, 1080×1920, YouTube Short + Instagram Reel + Facebook Reel |
+| **Long story** | Mon + Wed, ~15:30 | 8–12 min, 1920×1080, YouTube, with thumbnail and chapters |
+| **Weekly series** — "भाग 1 → 2 → 3", one part per week | Fri, ~15:30 | same as the long story; ends on a cliffhanger until the final part |
+
+Each video:
+1. **Script (Hindi, Devanagari)** from a free LLM chain (Gemini free tier → Groq → GitHub Models). Stories are
+   original; nothing repeats (`data/history.json` keeps every topic). Rules baked into every prompt: no gore,
+   no mocking real victims, no religion/caste bashing, legends framed as legends.
+2. **Facts are grounded in Wikipedia.** A "सच" Short is written *only* from the text of a Wikipedia article
+   (free MediaWiki API), then a second LLM pass fact-checks the script against that text; anything unsupported
+   is rewritten or the topic is dropped. The article link goes in the description, and the article name is shown on screen.
+3. **Narration** with free Microsoft Edge neural voices (`hi-IN-MadhurNeural` / `hi-IN-SwaraNeural`), slowed and
+   lowered, with a cold-room reverb. **Ambience is synthesized** (rain + thunder, wind, night crickets, radio
+   static, a low drone, low "booms" on scene changes). No music tracks.
+4. **One dark cinematic picture per beat**: SDXL on the free Kaggle GPU; if Kaggle is busy, FLUX.1-schnell on
+   a free Hugging Face Space; if that fails too, moody fog/moon/silhouette art drawn on the runner.
+5. **Video**: slow zoom/pan per picture, dips to black, flicker, film grain, vignette, cold colour grade.
+6. **Devanagari subtitles** timed word-by-word with **faster-whisper**, drawn with Noto Sans Devanagari through
+   Pillow + raqm (correct Hindi shaping; libass misplaces the ि matra).
+7. **Thumbnail** with big Hindi text (long videos; "भाग N" badge for the series).
+8. **Upload** to YouTube (Hindi, category Entertainment, `containsSyntheticMedia: true`), and for Shorts also
+   to the Instagram account and Facebook Page named in `config.yaml` — never any other account the token can reach.
 
 | Piece | Free service | Cost |
 |---|---|---|
-| Lyrics / ideas | Google Gemini free tier (`GEMINI_API_KEY`), with Groq or GitHub Models as fallbacks | $0 |
-| Singing + music | ACE-Step on a free Kaggle GPU (Hugging Face ZeroGPU as backup) | $0 |
-| Fallback music | Beat synthesized on the runner + Edge neural TTS rap (espeak-ng as backup) | $0 |
-| Lyric timing | faster-whisper on CPU | $0 |
-| Video | numpy + Pillow + ffmpeg on the runner | $0 |
-| Hosting / scheduling | GitHub Actions (unlimited minutes on public repos) | $0 |
-| Upload | YouTube Data API v3 (10k quota/day; one upload ≈ 1.6k) | $0 |
+| Scripts + fact-check | Gemini free tier (`GEMINI_API_KEY`), Groq (`GROQ_API_KEY`), GitHub Models | $0 |
+| Fact sources | Wikipedia API | $0 |
+| Voice | Edge neural TTS (espeak-ng as an emergency fallback) | $0 |
+| Pictures | SDXL on Kaggle (≈30 GPU-h/week), FLUX Space on Hugging Face (`HF_TOKEN`), procedural | $0 |
+| Subtitle timing | faster-whisper on the runner CPU | $0 |
+| Video | ffmpeg + numpy + Pillow on the runner | $0 |
+| Scheduling | GitHub Actions (public repo: unlimited minutes) | $0 |
+| Upload | YouTube Data API, Instagram Graph API, Facebook Page Reels API | $0 |
 
-If the free GPU quota runs out, the pipeline switches to the local engine, so **a video still goes out every day.**
-That fallback raps or speaks the lyrics over a synthesized beat. It sounds noticeably worse than ACE-Step.
-
----
-
-## Setup (about 20 minutes, once)
-
-> 📺 Creating the YouTube channel itself (name, avatar, banner, description) is covered step by step in **[branding/CHANNEL_SETUP.md](branding/CHANNEL_SETUP.md)**. Channel art is in `branding/`.
-
-### 1. Create the repo
-Push this folder to a **public** GitHub repo. Public repos get unlimited Actions minutes. A private repo gets 2,000 minutes a month, which also works but is tighter.
-
-### 2. Hugging Face token (for the AI singing)
-1. Sign up at <https://huggingface.co> (free).
-2. Go to Settings → Access Tokens → **New token** (type: *Read*).
-3. In GitHub, go to repo → Settings → Secrets and variables → Actions → **New repository secret**: `HF_TOKEN`.
-
-### 2b. Kaggle key (free GPU for the singing — recommended)
-Hugging Face's free GPU allowance is small, so songs are generated on a free **Kaggle** GPU first
-(about 30 GPU-hours per week; each song uses ~15 minutes including setup).
-1. Sign up at <https://www.kaggle.com> and **verify your phone number** (Settings → Phone verification);
-   Kaggle only allows GPU + internet in notebooks for verified accounts.
-2. **Settings → API → Create New Token**, which downloads `kaggle.json`.
-3. Add two secrets from that file: `KAGGLE_USERNAME` and `KAGGLE_KEY`.
-The pipeline creates a private notebook called `ngr-ace-step` in your Kaggle account and runs it for each song.
-
-### 3. YouTube upload access
-1. Create the channel on YouTube.
-2. At <https://console.cloud.google.com>, create a project → **APIs & Services → Library** → enable **YouTube Data API v3**.
-3. **OAuth consent screen**: External, add yourself as a test user, then **Publish app → In production**.
-   ⚠️ If you skip publishing, the token **expires after 7 days** and uploads stop.
-4. **Credentials → Create credentials → OAuth client ID → Desktop app**, then download the JSON.
-5. On your own computer, run:
-   ```bash
-   pip install google-auth-oauthlib
-   ```
-   ```bash
-   python scripts/get_youtube_token.py client_secret_XXXX.json
-   ```
-   Log in with the channel's Google account and click through the "unverified app" warning (it's your own app).
-6. Add the three printed values as secrets: `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN`.
-
-> ⚠️ **Important YouTube rule:** videos uploaded through the API from an *unaudited* Google Cloud project are **locked to private**.
-> To post publicly, submit the free **[YouTube API Services audit form](https://support.google.com/youtube/contact/yt_api_form)**
-> and describe it as "personal automation uploading my own AI-generated music videos to my own channel."
-> Approval usually takes a few days to a few weeks. Until then, the videos upload as private, and you can still review them in YouTube Studio.
-
-### 4. Lyrics AI key (free)
-Create a key at <https://aistudio.google.com/apikey> and add it as the `GEMINI_API_KEY` secret. `GROQ_API_KEY` (<https://console.groq.com/keys>) is an optional backup.
-Without either, the channel still posts daily but reuses built-in lyrics.
-
-### 5. Test it
-Go to **Actions → Daily AI Song → Run workflow**, untick *Upload*, and run it.
-When it finishes, download the `song-N` artifact to watch the video. Once you're happy with it, leave it alone and it posts daily.
+Kaggle budget: a Short uses ~10 GPU-minutes, a long video ~25 → about 4 GPU-hours a week of the free 30.
 
 ---
 
-## Customize
-Everything is in **`config.yaml`**:
-- `channel.disclose_ai`: `false` keeps "AI" out of titles, descriptions, tags and channel art so viewers can guess; `true` is reveal mode. YouTube's synthetic-content flag is always set either way, as YouTube's policy requires.
-- `channel.name` / `artist`: your channel's branding
-- `genres`: add or remove genres and their sound descriptions
-- `song.duration_seconds`: song length (ACE-Step)
-- `video`: resolution, fps, captions
-- `youtube.privacy`, tags, category
-- Posting times: the `cron:` line in `.github/workflows/daily-song.yml` (UTC). 3 runs × (song + Short) = 6 uploads, YouTube's default daily API limit.
+## Setup
+Secrets (repo → Settings → Secrets and variables → Actions) — the existing ones are reused unchanged:
+`GEMINI_API_KEY`, `GROQ_API_KEY`, `KAGGLE_USERNAME`, `KAGGLE_KEY`, `HF_TOKEN`, `YT_CLIENT_ID`,
+`YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN`, `IG_ACCESS_TOKEN` (+ optional `IG_USER_ID`).
+Channel, Instagram and Facebook setup: [branding/CHANNEL_SETUP.md](branding/CHANNEL_SETUP.md) and
+[branding/INSTAGRAM_SETUP.md](branding/INSTAGRAM_SETUP.md).
 
-Drop any `.ttf` into `assets/fonts/` to change typography.
+## Test (dry run)
+**Actions → Hindi horror → Run workflow**, choose `short` or `long`, leave **Upload** unticked.
+Everything is made and nothing is posted; download the `horror-N` artifact (video, thumbnail, script, pictures).
+Dry runs never write to `data/history.json`.
+
+## Customize (`config.yaml`)
+- `channel`: name, Hindi tagline, `disclose_ai` (adds a visible AI line to descriptions; the YouTube
+  synthetic-content flag is always on)
+- `schedule`: slots, long-video days, series day and number of parts (keep the `cron:` lines in
+  `.github/workflows/horror.yml` in step)
+- `short` / `long`: lengths and sizes · `voices`: voices, speed, pitch
+- `images`: engine order, style and negative prompt · `facts.topics`: curated Wikipedia topics, `facts.blocked`
+- `youtube` / `instagram` / `facebook`: tags, hashtags, comment prompt, which account/Page is allowed
 
 ## Run locally
+```bash
+sudo apt-get install -y ffmpeg fonts-noto-core espeak-ng libraqm0
+```
 ```bash
 pip install -r requirements.txt
 ```
 ```bash
-python src/main.py --offline --backend local --no-upload --seconds 45
+python src/main.py --kind short --offline --no-upload --images procedural
 ```
-- `--offline`: no LLM; uses built-in test lyrics
-- `--backend ace_step|local`: forces a music engine
-- `--genre trap`: forces a genre
-- `--seconds N`: renders a short preview
-
-Output goes to `out/<date>-<title>/`: `song.wav`, `video.mp4`, `thumbnail.jpg`, `spec.json`.
+`--offline` uses a built-in sample script (no LLM key). Output: `out/<date>-<topic>/` with `video.mp4`,
+`thumbnail.jpg`, `script.json`, `metadata.json`, `images/`.
+Regenerate channel art: `python scripts/make_branding.py`.
 
 ## Layout
 ```
-src/main.py          orchestrator
-src/songwriter.py    concept + lyrics + visual direction (LLM)
-src/llm.py           free LLM provider chain
-src/music/ace_step.py   AI singing via Hugging Face Space
-src/music/local.py      CPU beat synth + TTS rap fallback
-src/music/align.py      Whisper lyric → timestamp alignment
-src/video.py         audio-reactive visuals, karaoke, thumbnail
-src/youtube.py       uploader
+src/main.py         orchestrator (slots, skip guards, uploads, history)
+src/writer.py       Hindi scripts: story Shorts, fact Shorts, long stories, series
+src/wiki.py         Wikipedia grounding
+src/llm.py          free LLM provider chain
+src/voice.py        Edge TTS narration, eerie voice, synthesized ambience, mix
+src/visuals.py      pictures: Kaggle SDXL → HF FLUX Space → procedural
+src/sdxl_kernel.py  the script that runs on Kaggle
+src/subs.py         faster-whisper timing + Devanagari caption overlays
+src/render.py       ffmpeg assembly + thumbnail
+src/youtube.py, src/instagram.py, src/facebook.py   uploaders
 ```
 
 ## Good to know
-- **AI disclosure:** uploads set `containsSyntheticMedia: true`, as YouTube requires for realistic AI content. Keep it on.
-- **Monetization:** YouTube's YPP policy on *inauthentic / mass-produced content* can deny monetization to channels of templated AI uploads. Variety (the genre rotation, unique visuals) helps. Adding your own touch, like curation, commentary, or a recurring "AI artist" story, helps more.
-- **Copyright:** lyrics are prompted to be original and never imitate real artists. ACE-Step is Apache-2.0 licensed.
-- **Free GPU quota** is shared and can change. If ACE-Step fails, the local engine covers that day. You can add more Spaces to `music.ace_step.spaces`.
-- GitHub pauses scheduled workflows on repos with no activity for 60 days. The daily history commit prevents that.
+- **AI disclosure:** every YouTube upload sets `containsSyntheticMedia: true`. Keep it on.
+- **Monetization:** YouTube may refuse monetization for templated, mass-produced AI uploads. Varied stories,
+  the fact series with sources, and recurring series help.
+- **Safety:** fiction is labelled as fiction in every description; facts carry their source link.
+- GitHub pauses schedules on repos with no activity for 60 days; the history commit after each upload prevents that.
+- The old music and Captain Gamchha pipelines were removed in the horror pivot; they are in the git history
+  if ever needed.
