@@ -778,5 +778,22 @@
     "video_id": "K17Dl4dxcqc",
     "instagram": "https://www.instagram.com/reel/DhTkAlaBkFV/",
     "facebook": null
+  },
+  {
+    "date": "2026-12-24",
+    "ts": "2026-12-24T18:12:47+00:00",
+    "kind": "short_fact",
+    "title": "एसएस ओरंग मेदान: भूतिया जहाज का अनसुलझा रहस्य",
+    "topic": "The mysterious maritime urban legend of the ghost ship SS Ourang Medan",
+    "seed": "",
+    "seconds": 50,
+    "images": {
+      "kaggle": 9
+    },
+    "video_id": "y7mdqNiakEo",
+    "instagram": "https://www.instagram.com/reel/DhV0TagswI7/",
+    "facebook": null,
+    "wiki_title": "Ourang Medan",
+    "source_url": "https://en.wikipedia.org/wiki/Ourang_Medan"
   }
 ]
