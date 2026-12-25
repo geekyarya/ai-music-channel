@@ -795,5 +795,29 @@
     "facebook": null,
     "wiki_title": "Ourang Medan",
     "source_url": "https://en.wikipedia.org/wiki/Ourang_Medan"
+  },
+  {
+    "date": "2026-12-25",
+    "ts": "2026-12-25T18:05:46+00:00",
+    "kind": "long",
+    "title": "तेरहवीं मंज़िल का जाल | भाग 1",
+    "topic": "A young software engineer rents a cheap flat on the 13th floor, only to realize the building's blueprints show no 13th floor at all.",
+    "seed": "a new flat on the 13th floor",
+    "seconds": 720,
+    "images": {
+      "kaggle": 70
+    },
+    "video_id": "Nm5knbS2iyI",
+    "instagram": null,
+    "facebook": null,
+    "series": {
+      "id": "a-young-software-engineer-rents-a-cheap-",
+      "series_title": "तेरहवीं मंज़िल का जाल",
+      "series_plan": "Part 1: Sameer moves into flat 1303 and discovers the floor does not exist on building plans, trapping him in an endless loop. Part 2: Sameer finds previous tenants' notes hidden in air ducts and encounters an apparition repeating their final trapped night. Part 3: Sameer learns the architect designed an extra dimensional pocket to trap a negative energy; he must reverse the lift system during a power outage to escape back to reality.",
+      "part": 1,
+      "parts": 3,
+      "seed": "a new flat on the 13th floor",
+      "summary": "A young software engineer rents a cheap flat on the 13th floor, only to realize the building's blueprints show no 13th floor at all."
+    }
   }
 ]
