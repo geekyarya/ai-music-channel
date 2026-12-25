@@ -819,5 +819,20 @@
       "seed": "a new flat on the 13th floor",
       "summary": "A young software engineer rents a cheap flat on the 13th floor, only to realize the building's blueprints show no 13th floor at all."
     }
+  },
+  {
+    "date": "2026-12-25",
+    "ts": "2026-12-25T18:11:53+00:00",
+    "kind": "short_story",
+    "title": "मंज़िल नंबर शून्य: लिफ्ट का भयानक सच",
+    "topic": "An IT worker gets trapped when his office elevator stops at floor zero which does not exist.",
+    "seed": "a lift that stops on a floor that does not exist",
+    "seconds": 50,
+    "images": {
+      "kaggle": 9
+    },
+    "video_id": "k1YWDa5MoG0",
+    "instagram": "https://www.instagram.com/reel/DhYY_vMBo1h/",
+    "facebook": null
   }
 ]
