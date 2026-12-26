@@ -834,5 +834,22 @@
     "video_id": "k1YWDa5MoG0",
     "instagram": "https://www.instagram.com/reel/DhYY_vMBo1h/",
     "facebook": null
+  },
+  {
+    "date": "2026-12-26",
+    "ts": "2026-12-26T18:09:19+00:00",
+    "kind": "short_fact",
+    "title": "दिल्ली की इस गहरी बावली का सच क्या है?",
+    "topic": "Agrasen Ki Baoli history, architecture and urban legends in Delhi",
+    "seed": "",
+    "seconds": 46,
+    "images": {
+      "hf_space": 8
+    },
+    "video_id": "pnucz65qTXY",
+    "instagram": "https://www.instagram.com/reel/Dha9gxWBgbj/",
+    "facebook": null,
+    "wiki_title": "Agrasen Ki Baoli",
+    "source_url": "https://en.wikipedia.org/wiki/Agrasen_Ki_Baoli"
   }
 ]
