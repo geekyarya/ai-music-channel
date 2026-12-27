@@ -851,5 +851,21 @@
     "facebook": null,
     "wiki_title": "Agrasen Ki Baoli",
     "source_url": "https://en.wikipedia.org/wiki/Agrasen_Ki_Baoli"
+  },
+  {
+    "date": "2026-12-27",
+    "ts": "2026-12-27T18:26:38+00:00",
+    "kind": "short_story",
+    "title": "बारिश में खोया रहस्य: जंगल का रहस्यमय विश्राम गृह",
+    "topic": "Rainy forest rest house mystery",
+    "seed": "a forest rest house in the rain",
+    "seconds": 48,
+    "images": {
+      "hf_space": 8,
+      "procedural": 1
+    },
+    "video_id": "THSrbZODKW8",
+    "instagram": "https://www.instagram.com/reel/DhdkU89qkzh/",
+    "facebook": null
   }
 ]
