@@ -884,5 +884,21 @@
     "facebook": null,
     "wiki_title": "Max Headroom signal hijackings",
     "source_url": "https://en.wikipedia.org/wiki/Max_Headroom_signal_hijackings"
+  },
+  {
+    "date": "2026-12-29",
+    "ts": "2026-12-29T19:53:49+00:00",
+    "kind": "short_story",
+    "title": "दादी के कमरे का रहस्यमयी दर्पण",
+    "topic": "Mystery of a haunted mirror in grandmother's room",
+    "seed": "a mirror in grandmother's room",
+    "seconds": 47,
+    "images": {
+      "hf_space": 8,
+      "procedural": 1
+    },
+    "video_id": "GGa1f71N65M",
+    "instagram": "https://www.instagram.com/reel/Dhi35Tvxmrp/",
+    "facebook": null
   }
 ]
