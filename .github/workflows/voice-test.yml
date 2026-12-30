@@ -1,0 +1,65 @@
+name: Voice test (compare free Hindi narrator voices)
+
+# Manual only. Renders the same Hindi horror lines with each engine and keeps the audio as artifacts.
+on:
+  workflow_dispatch:
+    inputs:
+      engines:
+        description: "Engines (comma list): edge, parler, svara"
+        default: "edge,parler,svara"
+
+permissions:
+  contents: read
+
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [edge, parler, svara]
+    steps:
+      - uses: actions/checkout@v4
+        if: contains(inputs.engines, matrix.engine)
+
+      - uses: actions/setup-python@v5
+        if: contains(inputs.engines, matrix.engine)
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Packages
+        if: contains(inputs.engines, matrix.engine)
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+          pip install -r requirements.txt
+          if [ "${{ matrix.engine }}" = "parler" ]; then
+            pip install torch --index-url https://download.pytorch.org/whl/cpu
+            pip install git+https://github.com/huggingface/parler-tts.git
+          fi
+
+      - name: Cache Whisper model
+        if: contains(inputs.engines, matrix.engine)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface/hub/models--Systran--faster-whisper-small
+          key: whisper-small-voicetest
+
+      - name: Render
+        if: contains(inputs.engines, matrix.engine)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+        run: python -u scripts/voice_test.py out/voicetest ${{ matrix.engine }}
+
+      - uses: actions/upload-artifact@v4
+        if: always() && contains(inputs.engines, matrix.engine)
+        with:
+          name: voice-${{ matrix.engine }}
+          path: |
+            out/voicetest/*.mp3
+            out/voicetest/results.json
+          retention-days: 14
+          if-no-files-found: ignore
