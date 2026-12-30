@@ -221,24 +221,40 @@ def _write_scenes(cfg: dict, outline: dict, system: str, context: str) -> list[d
     per = int(cfg["long"].get("beats_per_scene", 4))
     scenes, done = outline["scenes"], []
     chars = "; ".join(f"{c['name']}: {c.get('look', '')}" for c in outline.get("characters", []))
-    for i in range(0, len(scenes), 3):
-        batch = scenes[i:i + 3]
-        so_far = " ".join(b["text"] for s in done for b in s["beats"])[-1500:]
-        res = chat_json(cfg["llm"]["providers"], system, f"""{context}
+    i = 0
+    while i < len(scenes):
+        size = 3
+        for attempt in range(4):  # free models sometimes return broken JSON; retry, then go chapter by chapter
+            batch = scenes[i:i + size]
+            so_far = " ".join(b["text"] for s in done for b in s["beats"])[-1500:]
+            try:
+                res = chat_json(cfg["llm"]["providers"], system, f"""{context}
 Story: "{outline['title']}" — {outline.get('topic', '')}
 Characters: {chars}
 Full chapter plan: {"; ".join(f"{k + 1}. {s['title']}: {s['summary']}" for k, s in enumerate(scenes))}
 The story so far ends with: …{so_far or "(this is the beginning)"}
 
-Now write chapters {i + 1}-{i + len(batch)} in full. Each chapter has exactly {per} beats; each beat's "text" is
+Now write chapter{"s" if len(batch) > 1 else ""} {i + 1}{f"-{i + len(batch)}" if len(batch) > 1 else ""} in full.
+Each chapter has exactly {per} beats; each beat's "text" is
 24-30 Hindi words of gripping, atmospheric narration (dialogue inside narration is fine). Keep continuity.
 {DELIVERY}
 Return JSON: {{"scenes": [{{"title": "...", "beats": [{{"text": "...", "mood": "...", "visual": "..."}}]}}]}}""",
-                       temperature=0.9, max_tokens=8000)
-        got = res.get("scenes", [])
-        for k, s in enumerate(batch):
-            src = got[k] if k < len(got) else {}
-            done.append({"title": str(src.get("title") or s["title"]), "beats": _clean_beats(src.get("beats"), 2)})
+                               temperature=0.9, max_tokens=8000)
+                got = res if isinstance(res, list) else (res.get("scenes") or res.get("chapters") or [])
+                got = [{"beats": g} if isinstance(g, list) else g for g in got if isinstance(g, (dict, list))]
+                new = []
+                for k, sc in enumerate(batch):
+                    src = got[k] if k < len(got) else {}
+                    new.append({"title": str(src.get("title") or sc["title"]),
+                                "beats": _clean_beats(src.get("beats"), max(2, per - 2))})
+                done += new
+                i += len(batch)
+                break
+            except Exception as e:  # noqa: BLE001
+                print(f"   ! chapters {i + 1}+ attempt {attempt + 1}: {type(e).__name__}: {str(e)[:160]}")
+                size = 1
+        else:
+            raise RuntimeError(f"could not write chapter {i + 1} after 4 attempts")
     return done
 
 
