@@ -137,19 +137,28 @@ def parler(out, results):
 def svara(out, results):
     import kaggle_run
     src = os.path.join(out, "svara_raw")
-    kaggle_run.run(os.path.join(ROOT, "src", "tts_kernel.py"),
-                   {"lines": LINES, "voices": ["Hindi (Male)", "Hindi (Female)"]},
-                   "ngr-voice-test", src, timeout_minutes=90, requeue_after_minutes=30, max_requeues=1)
+    if os.environ.get("SVARA_REUSE") == "1":  # fetch the last finished Kaggle run instead of using GPU again
+        os.makedirs(src, exist_ok=True)
+        kaggle_run._kaggle("kernels", "output", f"{os.environ['KAGGLE_USERNAME'].strip()}/ngr-voice-test", "-p", src)
+    else:
+        kaggle_run.run(os.path.join(ROOT, "src", "tts_kernel.py"),
+                       {"lines": LINES, "voices": ["Hindi (Male)", "Hindi (Female)"]},
+                       "ngr-voice-test", src, timeout_minutes=90, requeue_after_minutes=30, max_requeues=1)
     res = json.load(open(os.path.join(src, "result.json")))
     for e in res.get("errors", []):
         print("   ! svara:", e)
-    import soundfile as sf
+    import scipy.io.wavfile as wf
+
+    def read(p):
+        sr, a = wf.read(p)
+        a = a.astype(np.float32) / (32768.0 if a.dtype == np.int16 else 1.0)
+        return a if sr == 24000 else np.interp(np.arange(0, len(a), sr / 24000), np.arange(len(a)), a)
     for v in ("Hindi (Male)", "Hindi (Female)"):
         files = sorted((f for f in res["files"] if f["voice"] == v), key=lambda f: f["i"])
         if len(files) != len(LINES):
             print(f"   ! svara {v}: only {len(files)} lines")
             continue
-        clips = [voice._trim(sf.read(os.path.join(src, f["path"]), dtype="float32")[0], 0.01) for f in files]
+        clips = [voice._trim(read(os.path.join(src, f["path"])).astype(np.float32), 0.01) for f in files]
         save(out, "svara_" + ("male" if "Male" in v else "female"), join(clips, 24000, [l["mood"] for l in LINES]),
              24000, results)
 

@@ -7,6 +7,10 @@ on:
       engines:
         description: "Engines (comma list): edge, parler, svara"
         default: "edge,parler,svara"
+      reuse_svara:
+        description: "svara: download the last Kaggle result instead of generating again"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -39,6 +43,7 @@ jobs:
             pip install "torch==2.8.0" "torchaudio==2.8.0" --index-url https://download.pytorch.org/whl/cpu
             printf 'torch==2.8.0\ntorchaudio==2.8.0\n' > /tmp/pins.txt
             pip install -c /tmp/pins.txt git+https://github.com/huggingface/parler-tts.git
+            pip install -U "protobuf>=5"
             python -c "import torch, torchaudio; print('torch', torch.__version__, 'torchaudio', torchaudio.__version__)"
           fi
 
@@ -55,6 +60,7 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
           KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          SVARA_REUSE: ${{ inputs.reuse_svara && '1' || '0' }}
         run: python -u scripts/voice_test.py out/voicetest ${{ matrix.engine }}
 
       - uses: actions/upload-artifact@v4
