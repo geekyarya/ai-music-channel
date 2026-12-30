@@ -35,10 +35,10 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
           pip install -r requirements.txt
           if [ "${{ matrix.engine }}" = "parler" ]; then
-            pip install git+https://github.com/huggingface/parler-tts.git
-            # parler pulls CUDA torch; swap in the matching CPU builds of torch + torchaudio together
-            V=$(python -c "import torch; print(torch.__version__.split('+')[0])")
-            pip install --force-reinstall --no-deps "torch==$V" "torchaudio==$V" --index-url https://download.pytorch.org/whl/cpu
+            # torchaudio stopped shipping new versions; pin a CPU torch + torchaudio pair parler accepts
+            pip install "torch==2.8.0" "torchaudio==2.8.0" --index-url https://download.pytorch.org/whl/cpu
+            printf 'torch==2.8.0\ntorchaudio==2.8.0\n' > /tmp/pins.txt
+            pip install -c /tmp/pins.txt git+https://github.com/huggingface/parler-tts.git
             python -c "import torch, torchaudio; print('torch', torch.__version__, 'torchaudio', torchaudio.__version__)"
           fi
 
