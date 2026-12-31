@@ -1,0 +1,26 @@
+name: One-time setup - copy the narrator voice model to Kaggle
+
+# Manual only. Copies ai4bharat/indic-parler-tts into a PRIVATE Kaggle dataset so the free Kaggle GPU can voice
+# long videos. The Hugging Face token is only used here, on GitHub; it is never stored on Kaggle.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q "kaggle>=2.2" six huggingface_hub
+      - name: Download from Hugging Face and upload to Kaggle
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+        run: python -u scripts/voice_model_to_kaggle.py
