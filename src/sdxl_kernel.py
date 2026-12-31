@@ -29,8 +29,11 @@ def save():
 def voice_lines(V):
     """Indic Parler-TTS on the GPU, in batches; one retry for mumbled/runaway lines."""
     import glob
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-input",
-                    "git+https://github.com/huggingface/parler-tts.git"], capture_output=True, text=True)
+    for pkgs in (["git+https://github.com/huggingface/parler-tts.git"], ["-U", "protobuf>=5", "sentencepiece"]):
+        r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-input", *pkgs],
+                           capture_output=True, text=True)
+        if r.returncode:
+            log("pip: " + r.stderr[-800:])
     import numpy as np
     import scipy.io.wavfile as wf
     import torch
