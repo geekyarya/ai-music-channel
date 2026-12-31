@@ -53,6 +53,28 @@ STORY_SEEDS = [
 ]
 
 
+# Creative-direction axes: every story gets a random combination so releases differ in structure, not just topic
+# (YPP "inauthentic / templated content" risk).
+FORMS = ["a first-person confession", "a diary or letter found later", "an investigator slowly piecing clues",
+         "a conversation overheard in one location", "a 'rules' story (a list of strange rules that get broken)",
+         "a story told by a village elder around a fire", "a series of voice notes / messages", "a classic third-person tale"]
+ENDINGS = ["a quiet, unsettling realisation", "a twist that recasts the first line", "an ambiguous open ending",
+           "a bittersweet ending where the ghost wanted something simple", "a cruel irony, no gore",
+           "the narrator turns out to be the haunting"]
+SETTINGS = ["a Himalayan hill town", "a Rajasthan village", "a Mumbai chawl or high-rise", "a Bengal river town",
+            "a South Indian coastal village", "a Delhi colony", "a Kolkata old mansion", "a Central India highway dhaba",
+            "a Punjab farmhouse", "an Assam tea estate"]
+TONES = ["slow-burn and melancholy", "fast and claustrophobic", "eerie but tender", "darkly funny then terrifying",
+         "dreamlike and strange", "documentary-calm"]
+
+
+def _direction() -> str:
+    r = random.choice
+    return (f"Creative direction for this piece (follow it, make it feel distinct): form = {r(FORMS)}; setting = "
+            f"{r(SETTINGS)}; tone = {r(TONES)}; ending = {r(ENDINGS)}. Avoid the cliches 'mirror', 'white saree "
+            f"woman' and 'it was behind you' unless the seed demands them.")
+
+
 def _recent(history: list[dict], kinds: tuple, n: int = 60) -> list[str]:
     return [h.get("topic") or h.get("title", "") for h in history if h.get("kind") in kinds][-n:]
 
@@ -103,6 +125,7 @@ def story_short(cfg: dict, history: list[dict]) -> dict:
     seed = random.choice(seeds)
     user = f"""Write ONE original Hindi horror micro-story for a 50-second YouTube Short / Instagram Reel.
 Inspiration (use loosely): {seed}
+{_direction()}
 Do NOT repeat these earlier stories: {"; ".join(used[-40:]) or "none"}
 Total narration {lo}-{hi} Hindi words in 8-10 beats. Beat 1 is a gripping hook (a question or a shocking line).
 The last beat is a chilling twist that makes people comment. Return JSON:
@@ -253,6 +276,7 @@ def long_story(cfg: dict, history: list[dict], series: dict | None = None) -> di
                                                                      "with a chilling final twist."))
         context = f'This is part {part} of {parts} of the series "{series["series_title"]}".'
     outline = chat_json(cfg["llm"]["providers"], SYSTEM_STORY, f"""{ask}
+{_direction() if not (series and not series.get("new")) else ""}
 Do NOT repeat these earlier stories: {"; ".join(used[-40:]) or "none"}
 Make exactly {n} chapters: a hook in chapter 1, rising dread, at least two scares, and a twist at the end.
 Return JSON:

@@ -2,8 +2,8 @@ name: Hindi horror (Shorts + long videos)
 
 on:
   schedule:
-    - cron: "37 11,15 * * *"   # Shorts/Reels: 17:07 and 21:07 IST starts (story and fact alternate)
-    - cron: "7 9 * * 1,3,5"    # long video Mon/Wed/Fri 14:37 IST start (Friday = weekly series part)
+    - cron: "37 15 * * *"      # one Short/Reel a day, ~21:07 IST start (story and fact alternate)
+    - cron: "7 9 * * 3,5"      # long video Wed/Fri 14:37 IST start (Friday = weekly series part)
   workflow_dispatch:
     inputs:
       kind:
@@ -44,7 +44,7 @@ permissions:
   models: read      # free GitHub Models LLM via GITHUB_TOKEN (last fallback)
 
 concurrency:
-  group: horror-${{ github.event.schedule == '7 9 * * 1,3,5' && 'long' || inputs.kind || 'short' }}
+  group: horror-${{ github.event.schedule == '7 9 * * 3,5' && 'long' || inputs.kind || 'short' }}
   cancel-in-progress: false
 
 jobs:

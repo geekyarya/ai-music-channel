@@ -4,8 +4,8 @@ GitHub Actions makes and posts everything:
 
 | What | When (IST) | Format |
 |---|---|---|
-| **Short / Reel** — alternates a *horror story* and a *real horror fact* ("सच") | every day, ~17:45 and ~21:45 | 45–60 s, 1080×1920, YouTube Short + Instagram Reel + Facebook Reel |
-| **Long story** | Mon + Wed, ~15:30 | 8–12 min, 1920×1080, YouTube, with thumbnail and chapters |
+| **Short / Reel** — alternates a *horror story* and a *real horror fact* ("सच") | every day, ~21:45 | 45–60 s, 1080×1920, YouTube Short + Instagram Reel + Facebook Reel |
+| **Long story** | Wed, ~15:30 | 8–12 min, 1920×1080, YouTube, with thumbnail and chapters |
 | **Weekly series** — "भाग 1 → 2 → 3", one part per week | Fri, ~15:30 | same as the long story; ends on a cliffhanger until the final part |
 
 Each video:
@@ -99,3 +99,5 @@ src/youtube.py, src/instagram.py, src/facebook.py   uploaders
 - GitHub pauses schedules on repos with no activity for 60 days; the history commit after each upload prevents that.
 - The old music and Captain Gamchha pipelines were removed in the horror pivot; they are in the git history
   if ever needed.
+
+- **Monetization (YPP) checklist and risks:** see [docs/MONETIZATION.md](docs/MONETIZATION.md).

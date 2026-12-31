@@ -115,7 +115,9 @@ def metadata(spec: dict, cfg: dict, chapters: list[tuple[float, str]] | None = N
     disclose = cfg["channel"].get("disclose_ai", False)
     eng = cfg["youtube"].get("engagement_line", "")
     src = f"📚 स्रोत (Source): {spec['source_url']}" if spec.get("source_url") else ""
-    ai = "ℹ️ इस वीडियो के दृश्य और आवाज़ AI से बनाए गए हैं।" if disclose else ""
+    ai = ("ℹ️ AI disclosure: कहानी की शैली और नियम हमने तय किए हैं, लिखने में AI की मदद ली जाती है; दृश्य AI इमेज मॉडल "
+          "(Stable Diffusion XL / FLUX) से बने हैं और आवाज़ AI text-to-speech है।"
+          + (" तथ्य Wikipedia (CC BY-SA) से लिए गए हैं।" if spec.get("source_url") else "")) if disclose else ""
     fiction = "⚠️ यह एक काल्पनिक कहानी है। इसके पात्र और घटनाएँ काल्पनिक हैं।" if spec["kind"] in (
         "short_story", "long") else ""
     tags = cfg["youtube"]["default_tags"] + spec.get("tags", [])

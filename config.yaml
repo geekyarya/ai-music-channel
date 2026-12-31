@@ -2,18 +2,17 @@
 channel:
   name: "Neon Ghost Radio"            # YouTube / Instagram / Facebook display name (kept: the IG/FB posting pins use it)
   tagline: "हिंदी हॉरर कहानियाँ • सच्ची रहस्यमयी घटनाएँ"
-  # false = titles, descriptions and tags never say "AI". YouTube's "altered or synthetic content" flag is
-  #         ALWAYS set on every upload (containsSyntheticMedia: true) — that is the AI-content disclosure.
-  # true  = also add a visible "AI-generated visuals and voice" line to every description and caption.
-  disclose_ai: false
+  # YouTube's "altered or synthetic content" flag is ALWAYS set (containsSyntheticMedia: true).
+  # true (keep it: YPP reviewers check disclosure) = also add a visible AI-tools/credits line to every description.
+  disclose_ai: true
 
 # What gets made, and when (the cron lines in .github/workflows/horror.yml must match these slots).
 schedule:
-  # Two Shorts/Reels a day; they alternate "story" and "fact" (see data/history.json).
-  short_slots_utc: [[11, 37], [15, 37]]
-  # Long videos: Mon, Wed, Fri. Friday is the weekly multi-part series (Part 1 → 2 → 3, one part per week).
+  # ONE Short/Reel a day (quality over volume: YPP "inauthentic/mass-produced" risk); alternates "story"/"fact".
+  short_slots_utc: [[15, 37]]
+  # Long videos: Wed, Fri. Friday is the weekly multi-part series (Part 1 → 2 → 3, one part per week).
   long_slot_utc: [9, 7]
-  long_days: [0, 2, 4]          # Monday=0
+  long_days: [2, 4]             # Monday=0
   series_day: 4                 # Friday
   series_parts: 3
 
@@ -119,13 +118,12 @@ facts:
   blocked: ["Burari deaths", "Aokigahara"]
 
 youtube:
-  daily_upload_limit: 6          # default API quota ≈ 6 uploads per Pacific-time day
+  daily_upload_limit: 3          # hard cap per Pacific-time day (API quota is ~6; we stay far below)
   privacy: "public"
   category_id: "24"              # Entertainment
   made_for_kids: false
-  default_tags: ["hindi horror story", "horror story in hindi", "bhoot ki kahani", "hindi horror",
-                 "darawni kahani", "horror stories", "real horror", "bhoot", "haunted", "scary story"]
-  hashtags: ["#horrorstories", "#hindihorror", "#bhoot", "#horrorstory", "#darawnikahani", "#scary"]
+  default_tags: ["hindi horror story", "horror story in hindi", "bhoot ki kahani", "hindi horror"]
+  hashtags: ["#hindihorror", "#bhoot", "#darawnikahani"]   # YouTube ignores >15; keep few and honest
   # Optional line added to every description (Hindi), e.g. a comment prompt
   engagement_line: "आपके साथ कभी ऐसा कुछ हुआ है? कमेंट में ज़रूर बताइए 👇"
 
