@@ -85,12 +85,18 @@ def voice_lines(V):
     venv = "/tmp/pv"
     # Kaggle's Python has no ensurepip, so make the venv without pip and drive it with the system pip.
     subprocess.run([sys.executable, "-m", "venv", "--without-pip", "--system-site-packages", venv], check=True)
-    r = subprocess.run([sys.executable, "-m", "pip", "--python", f"{venv}/bin/python", "install", "-q", "--no-input",
-                        "git+https://github.com/huggingface/parler-tts.git", "protobuf>=5", "sentencepiece"],
-                       capture_output=True, text=True)
-    log(f"voice pip exit {r.returncode}")
-    if r.returncode:
-        log("voice pip: " + r.stderr[-3000:])
+    pip = [sys.executable, "-m", "pip", "--python", f"{venv}/bin/python", "install", "-q", "--no-input"]
+    for args in (["git+https://github.com/huggingface/parler-tts.git"], ["-U", "protobuf>=5", "sentencepiece"]):
+        r = subprocess.run(pip + args, capture_output=True, text=True)
+        log(f"voice pip {args[-1]}: exit {r.returncode}")
+        if r.returncode:
+            log("voice pip: " + r.stderr[-3000:])
+    # keep Kaggle's own CUDA torch: drop any torch pip pulled into the venv
+    import glob
+    import shutil
+    for d in glob.glob(f"{venv}/lib/python*/site-packages/torch*") + glob.glob(f"{venv}/lib/python*/site-packages/nvidia*"):
+        log("voice: removing venv copy " + os.path.basename(d))
+        shutil.rmtree(d, ignore_errors=True) if os.path.isdir(d) else os.remove(d)
     open("/tmp/voice.py", "w").write(VOICE_PY)
     json.dump(V, open("/tmp/voice_params.json", "w"))
     r = subprocess.run([f"{venv}/bin/python", "/tmp/voice.py", "/tmp/voice_params.json", OUT],
