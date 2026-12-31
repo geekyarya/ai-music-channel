@@ -83,8 +83,9 @@ def voice_lines(V):
     """Indic Parler-TTS on the GPU in its OWN virtual environment (it pins old transformers/huggingface_hub,
     which would break the picture step if installed into the main environment)."""
     venv = "/tmp/pv"
-    subprocess.run([sys.executable, "-m", "venv", "--system-site-packages", venv], check=True)
-    r = subprocess.run([f"{venv}/bin/pip", "install", "-q", "--no-input",
+    # Kaggle's Python has no ensurepip, so make the venv without pip and drive it with the system pip.
+    subprocess.run([sys.executable, "-m", "venv", "--without-pip", "--system-site-packages", venv], check=True)
+    r = subprocess.run([sys.executable, "-m", "pip", "--python", f"{venv}/bin/python", "install", "-q", "--no-input",
                         "git+https://github.com/huggingface/parler-tts.git", "protobuf>=5", "sentencepiece"],
                        capture_output=True, text=True)
     log(f"voice pip exit {r.returncode}")
