@@ -9,7 +9,7 @@ channel:
 
 # What gets made, and when (the cron lines in .github/workflows/horror.yml must match these slots).
 schedule:
-  short_slots_utc: [[11, 37], [15, 37]]   # 2 Shorts + Reels a day (story / folk-belief)
+  short_slots_utc: []           # Shorts OFF — YouTube gets long videos only (Instagram gets each long video's teaser Reel)
   long_slot_utc: [9, 7]
   long_days: [0, 1, 2, 3, 4, 5, 6]
   # what each day's long video is (Monday=0): Eiko-style horror series parts and Sleep Specials
