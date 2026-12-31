@@ -134,12 +134,28 @@ def metadata(spec: dict, cfg: dict, chapters: list[tuple[float, str]] | None = N
     ch = ""
     if chapters and len(chapters) >= 3:
         ch = "⏱️ अध्याय\n" + "\n".join(f"{int(t // 60):02d}:{int(t % 60):02d} {name}" for t, name in chapters)
+    if spec.get("format") == "sleep":
+        ht = _hashtags(spec, cfg, ["#SleepSpecial", "#HindiMystery", "#SleepStory", "#Rahasya"])
+        tags = [t for t in tags if "horror" not in t.lower() and "bhoot" not in t.lower()] + [
+            "sleep special", "sleep story hindi", "mystery in hindi", "unsolved mysteries hindi", "rahasya",
+            "bedtime story hindi", "calm narration"] + spec.get("wiki_titles", [])
+        srcs = "📚 स्रोत (Sources): " + " • ".join(f"{a['title']} — {a['url']}" for a in spec.get("sources", []))
+        intro = "🌙 आराम से लेट जाइए, लाइट धीमी कीजिए… और सुनिए दुनिया के सबसे अनोखे रहस्य।"
+        desc = "\n\n".join(filter(None, [spec["description"], intro, ch, srcs,
+                                          "कौन सा रहस्य आपको सबसे दिलचस्प लगा? कमेंट में बताइए 👇", ai,
+                                          " ".join(ht)]))
+        return {"title": spec["title"][:100], "description": desc, "tags": list(dict.fromkeys(tags))[:30],
+                "caption": ""}
     ht = _hashtags(spec, cfg, ["#HindiHorrorStory", "#BhootKiKahani"])
     s = spec.get("series")
     if s:
         tags += ["horror series", "hindi horror series", f"part {s['part']}"]
-        series_line = (f"📺 यह सीरीज़ \"{s['series_title']}\" का भाग {s['part']}/{s['parts']} है। "
-                       + ("अगला भाग अगले शुक्रवार।" if s["part"] < s["parts"] else "यह अंतिम भाग है।"))
+        nxt = "अगला भाग जल्द ही — चैनल Subscribe कर लीजिए 🔔" if s.get("entity") else "अगला भाग अगले शुक्रवार।"
+        series_line = (f"📺 यह सीरीज़ \"{s.get('entity') or s['series_title']}\" का भाग {s['part']}/{s['parts']} है। "
+                       + (nxt if s["part"] < s["parts"] else "यह अंतिम भाग है।"))
+        if s.get("entity"):
+            tags += [s["entity"].lower(), f"{s['entity'].lower()} part {s['part']}", "hindi horror story",
+                     "horror story in hindi", "real horror story"]
     else:
         series_line = ""
     desc = "\n\n".join(filter(None, [spec["description"], series_line, ch, eng, fiction, ai, " ".join(ht)]))
@@ -148,15 +164,32 @@ def metadata(spec: dict, cfg: dict, chapters: list[tuple[float, str]] | None = N
 
 def make(spec: dict, cfg: dict, out: str, images_backends=None) -> dict:
     vertical = spec["kind"].startswith("short")
-    c = cfg["short"] if vertical else cfg["long"]
+    fmt = spec.get("format", "")
+    c = cfg["short"] if vertical else (cfg.get("formats", {}).get(fmt) or cfg["long"])
+    c = {**cfg["long"], **c} if not vertical else c
+    sleep = fmt == "sleep"
     W, H = c["width"], c["height"]
     seed = random.randint(1, 10 ** 9)
     tmp = os.path.join(out, "parts")
     os.makedirs(tmp, exist_ok=True)
 
     v = narrator(cfg, seed)
+    if sleep:
+        v = {**cfg["voices"]["male"], "who": "male"}
+    size = (768, 1344) if vertical else (1344, 768)
+    engine = dict(cfg.get("narrator") or {})
+    pre = None
+    backends = images_backends or cfg["images"]["backends"]
+    if not vertical and engine.get("engine") == "parler" and "kaggle" in backends:
+        # long video: one free Kaggle GPU session voices every line and draws every picture
+        print(f"🎙️🖼️  Kaggle GPU: voice ({len(voice.pieces(spec['beats']))} lines) + {len(spec['beats'])} pictures…")
+        im = cfg["images"]
+        pre = visuals.gpu_prefetch(spec, cfg, os.path.join(out, "images"), size,
+                                   voice.gpu_lines(spec["beats"], engine),
+                                   im.get("kaggle_wait_minutes_sleep", 230) if sleep else im["kaggle_wait_minutes_long"])
+        engine["gpu_clips"] = pre["voice"]
     print(f"🎙️  narrating {len(spec['beats'])} beats ({v['who']} voice {v['voice']})…")
-    nar = voice.narrate(spec["beats"], v, tmp, engine=cfg.get("narrator"))
+    nar = voice.narrate(spec["beats"], v, tmp, engine=engine)
     lo, hi = (c["min_seconds"], c["max_seconds"]) if vertical else (c["min_minutes"] * 60, c["max_minutes"] * 60)
     tempo = 1.0
     if nar["total"] > hi:
@@ -172,6 +205,8 @@ def make(spec: dict, cfg: dict, out: str, images_backends=None) -> dict:
     first = [i for i, b in enumerate(spec["beats"]) if i == 0 or b.get("scene") != spec["beats"][i - 1].get("scene")]
     scene_starts = [starts[i] for i in first]
     booms = [nar["times"][-1][0]] if vertical else scene_starts[1:] + [nar["times"][-1][0]]
+    if sleep:
+        booms = []
     amb = voice.ambience(spec["ambience"], nar["total"], seed, booms)
     fx = voice.light_room if nar.get("engine") == "parler" else voice.eerie
     wet = fx(nar["wav"], os.path.join(tmp, "voice_wet.wav"))
@@ -182,7 +217,12 @@ def make(spec: dict, cfg: dict, out: str, images_backends=None) -> dict:
     wt = subs.word_times(spec["beats"], nar["times"], ww)
     lines = subs.chunks(wt, max_chars=20 if vertical else 44, max_words=5 if vertical else 8)
     total = nar["total"]
-    extras = [(0.0, 3.4 if vertical else 6.0, spec["title"].replace(" #shorts", ""), "Title")]
+    opening = spec["title"].replace(" #shorts", "")
+    if spec.get("series", {}).get("entity"):
+        opening = f"{spec['series']['entity']} • भाग {spec['series']['part']}"
+    elif sleep:
+        opening = spec.get("scenes", [""])[0] or "Sleep Special"
+    extras = [(0.0, 3.4 if vertical else 6.0, opening, "Title")]
     chapters = []
     if vertical:
         end = "स्रोत — Wikipedia: " + spec["wiki_title"] if spec["kind"] == "short_fact" else \
@@ -198,20 +238,28 @@ def make(spec: dict, cfg: dict, out: str, images_backends=None) -> dict:
             chapters.append((0.0 if k == 0 else t, name))
             if k > 0:
                 extras.append((t, t + 3.0, name, "Title"))
-        extras.append((max(0.0, total - 6.0), total, "कहानी पसंद आई? Subscribe करें • नई कहानी जल्द", "Small"))
+        end = ("शुभ रात्रि 🌙 • Subscribe करें" if sleep else
+               "अगला भाग जल्द • Subscribe करें 🔔" if spec.get("series") else
+               "कहानी पसंद आई? Subscribe करें • नई कहानी जल्द")
+        extras.append((max(0.0, total - 6.0), total, end, "Small"))
     overlay = subs.render_overlay(lines, extras, total, W, H, vertical, tmp)
 
     print("🖼️  pictures…")
-    size = (768, 1344) if vertical else (1344, 768)
     vis = visuals.make(spec, cfg, os.path.join(out, "images"), size, "long" if not vertical else "short",
-                       backends=images_backends)
+                       backends=images_backends, prefetched=pre)
 
     print("🎬 rendering…")
+    big = total > 15 * 60
     mp4 = render.assemble(vis["paths"], starts, total, overlay, audio, os.path.join(out, "video.mp4"), W, H, tmp,
-                          crf=19 if vertical else 20)
+                          crf=19 if vertical else (21 if big else 20), fps=24 if big else render.FPS, fast=big,
+                          calm=sleep)
     thumb_img = vis["paths"][min(len(vis["paths"]) - 1, len(vis["paths"]) // 3 if not vertical else 0)]
-    badge = f"भाग {spec['series']['part']}" if spec.get("series") else ("सच" if spec["kind"] == "short_fact" else "")
-    thumb = render.thumbnail(thumb_img, spec["thumb_text"], os.path.join(out, "thumbnail.jpg"), badge)
+    if spec.get("thumb_words") or spec.get("thumb_label"):
+        thumb = render.thumbnail_doc(thumb_img, spec.get("thumb_words", ""), spec.get("thumb_label", ""),
+                                     os.path.join(out, "thumbnail.jpg"), spec.get("thumb_big", ""))
+    else:
+        badge = f"भाग {spec['series']['part']}" if spec.get("series") else ("सच" if spec["kind"] == "short_fact" else "")
+        thumb = render.thumbnail(thumb_img, spec["thumb_text"], os.path.join(out, "thumbnail.jpg"), badge)
     return {"video": mp4, "thumb": thumb, "total": total, "chapters": chapters, "images": vis["used"],
             "voice": f"parler:{cfg['narrator'].get('speaker', 'Aman')}" if nar.get("engine") == "parler" else v["voice"]}
 
@@ -225,6 +273,8 @@ def main():
     ap.add_argument("--trim-right", type=int, default=0, help="with --publish: crop N px off the right edge")
     ap.add_argument("--short-type", choices=["auto", "story", "fact"], default="auto")
     ap.add_argument("--series", choices=["auto", "yes", "no"], default="auto")
+    ap.add_argument("--format", choices=["auto", "series", "sleep", "story"], default="auto",
+                    help="long video format (auto = config schedule.long_plan for today)")
     ap.add_argument("--no-upload", action="store_true")
     ap.add_argument("--offline", action="store_true", help="built-in sample script, no LLM")
     ap.add_argument("--images", help="comma list of image backends to try, e.g. procedural")
@@ -251,9 +301,20 @@ def main():
         spec = writer.story_short(cfg, history) if st == "story" else writer.fact_short(cfg, history)
     else:
         sc = cfg["schedule"]
-        series = args.series == "yes" or (args.series == "auto"
-                                          and dt.datetime.now(dt.timezone.utc).weekday() == sc["series_day"])
-        spec = writer.long_story(cfg, history, writer.next_series(history, sc["series_parts"]) if series else None)
+        fmt = args.format
+        if fmt == "auto":
+            fmt = str((sc.get("long_plan") or {}).get(dt.datetime.now(dt.timezone.utc).weekday(), "story"))
+        print(f"   format: {fmt}")
+        if fmt == "sleep":
+            spec = writer.sleep_special(cfg, history)
+        elif fmt == "series":
+            f = cfg["formats"]["series"]
+            spec = writer.long_story(cfg, history, writer.next_series(history, int(f["parts"]), named=True), f)
+        else:
+            series = args.series == "yes" or (args.series == "auto"
+                                              and dt.datetime.now(dt.timezone.utc).weekday() == sc["series_day"])
+            spec = writer.long_story(cfg, history,
+                                     writer.next_series(history, sc["series_parts"]) if series else None)
     print(f"   [{spec['kind']}] {spec['title']} — {spec['topic']}")
 
     slug = re.sub(r"[^a-z0-9]+", "-", spec["topic"].lower()).strip("-")[:40] or "video"
@@ -310,7 +371,7 @@ def publish(args, cfg, history, spec, meta, video, thumb, total, images, out):
              "kind": spec["kind"], "title": spec["title"], "topic": spec["topic"], "seed": spec.get("seed", ""),
              "seconds": round(total), "images": images, "video_id": video_id,
              "instagram": ig, "facebook": fb}
-    for k in ("wiki_title", "source_url"):
+    for k in ("wiki_title", "source_url", "format", "theme", "wiki_titles"):
         if spec.get(k):
             entry[k] = spec[k]
     if spec.get("series"):

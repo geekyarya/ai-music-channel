@@ -229,13 +229,16 @@ JSON_OUTLINE = """{{
 }}"""
 
 
-def _write_scenes(cfg: dict, outline: dict, system: str, context: str) -> list[dict]:
-    per = int(cfg["long"].get("beats_per_scene", 4))
+def _write_scenes(cfg: dict, outline: dict, system: str, context: str, fmt: dict | None = None,
+                  delivery: str = "") -> list[dict]:
+    fmt = fmt or cfg["long"]
+    per = int(fmt.get("beats_per_scene", 4))
+    wlo, whi = fmt.get("beat_words", [24, 30])
     scenes, done = outline["scenes"], []
     chars = "; ".join(f"{c['name']}: {c.get('look', '')}" for c in outline.get("characters", []))
     i = 0
     while i < len(scenes):
-        size = 3
+        size = int(fmt.get("chapters_per_call", 3))
         for attempt in range(4):  # free models sometimes return broken JSON; retry, then go chapter by chapter
             batch = scenes[i:i + size]
             so_far = " ".join(b["text"] for s in done for b in s["beats"])[-1500:]
@@ -248,8 +251,8 @@ The story so far ends with: …{so_far or "(this is the beginning)"}
 
 Now write chapter{"s" if len(batch) > 1 else ""} {i + 1}{f"-{i + len(batch)}" if len(batch) > 1 else ""} in full.
 Each chapter has exactly {per} beats; each beat's "text" is
-24-30 Hindi words of gripping, atmospheric narration (dialogue inside narration is fine). Keep continuity.
-{DELIVERY}
+{wlo}-{whi} Hindi words of gripping, atmospheric narration (dialogue inside narration is fine). Keep continuity.
+{delivery or DELIVERY}
 Return JSON: {{"scenes": [{{"title": "...", "beats": [{{"text": "...", "mood": "...", "visual": "..."}}]}}]}}""",
                                temperature=0.9, max_tokens=8000)
                 got = res if isinstance(res, list) else (res.get("scenes") or res.get("chapters") or [])
@@ -270,63 +273,208 @@ Return JSON: {{"scenes": [{{"title": "...", "beats": [{{"text": "...", "mood": "
     return done
 
 
-def long_story(cfg: dict, history: list[dict], series: dict | None = None) -> dict:
+def long_story(cfg: dict, history: list[dict], series: dict | None = None, fmt: dict | None = None) -> dict:
     """series=None → standalone story. series={"new": True} starts a series; otherwise it continues
-    the series described by the history entry (its plan + earlier parts' summaries)."""
-    n = int(cfg["long"].get("scenes", 11))
-    parts = int(cfg["schedule"].get("series_parts", 3))
+    the series described by the history entry (its plan + earlier parts' summaries).
+    fmt = cfg["formats"]["series"] → the long multi-part horror series (one named entity, English title)."""
+    fmt = fmt or cfg["long"]
+    n = int(fmt.get("scenes", 11))
+    parts = int(fmt.get("parts", cfg["schedule"].get("series_parts", 3)))
+    mins = f'{fmt.get("min_minutes", 9)}-{fmt.get("max_minutes", 11)}'
     used = _recent(history, ("long", "short_story"))
     extra, context = "", ""
+    named = bool(fmt.get("named_entity"))
     if series is None:
         seed = random.choice(STORY_SEEDS)
-        ask = f"Plan an ORIGINAL 9-11 minute Hindi horror story (inspiration, use loosely: {seed})."
+        ask = f"Plan an ORIGINAL {mins} minute Hindi horror story (inspiration, use loosely: {seed})."
     elif series.get("new"):
         seed = random.choice(STORY_SEEDS)
-        ask = (f"Plan an ORIGINAL {parts}-part Hindi horror SERIES (inspiration: {seed}). Each part is a 9-11 "
+        ask = (f"Plan an ORIGINAL {parts}-part Hindi horror SERIES (inspiration: {seed}). Each part is a {mins} "
                f"minute video. Plan the whole arc now, then outline PART 1 only; Part 1 ends on a cliffhanger.")
-        extra = ',\n  "series_title": "Hindi series name (max 40 characters)",\n  "series_plan": "English: the whole ' \
-                f'{parts}-part arc, characters, rules of the haunting and the final twist (max 120 words)"'
+        if named:
+            ask += (" The series is built around ONE original supernatural entity with a short, haunting name "
+                    "(a made-up or rare Hindi/Sanskrit-sounding word, NOT from any film, book, game or real "
+                    "religion), with its own rules (how it hunts, what it fears, how it can be stopped).")
+            extra = (',\n  "entity": "the entity\'s name in CAPITAL English letters, one word, 4-9 letters"'
+                     ',\n  "series_hook": "English: 2-5 word subtitle for the series, e.g. The Night Highway"')
+        extra += ',\n  "series_title": "Hindi series name (max 40 characters)",\n  "series_plan": "English: the ' \
+                 f'whole {parts}-part arc, characters, rules of the haunting and the final twist (max 150 words)"'
     else:
         seed = series.get("seed", "")
         part = series["part"]
         ask = (f'Continue the Hindi horror SERIES "{series["series_title"]}". Series plan: {series["series_plan"]}\n'
-               f"Earlier parts: {series['so_far']}\nOutline PART {part} of {parts}. "
+               f"Earlier parts: {series['so_far']}\nOutline PART {part} of {parts} ({mins} minutes). "
                + ("It ends on a cliffhanger." if part < parts else "This is the FINAL part: resolve the mystery "
                                                                      "with a chilling final twist."))
         context = f'This is part {part} of {parts} of the series "{series["series_title"]}".'
+        if part > 1:
+            context += " Chapter 1 opens with a short, gripping recap of what happened so far (2-3 beats)."
+    if named:
+        extra += (',\n  "thumb_words": "2-4 English words in CAPITALS for the thumbnail (the scariest idea of this '
+                  'part, e.g. IT CAME BACK)"')
     outline = chat_json(cfg["llm"]["providers"], SYSTEM_STORY, f"""{ask}
 Do NOT repeat these earlier stories: {"; ".join(used[-40:]) or "none"}
-Make exactly {n} chapters: a hook in chapter 1, rising dread, at least two scares, and a twist at the end.
+Make exactly {n} chapters: a hook in chapter 1, rising dread, scares spread through the whole video, a
+mini-cliffhanger at the end of every chapter, and a twist at the end.
 Return JSON:
-{JSON_OUTLINE.format(extra=extra)}""", temperature=1.0, max_tokens=4000)
+{JSON_OUTLINE.format(extra=extra)}""", temperature=1.0, max_tokens=6000)
     outline["scenes"] = [s for s in outline.get("scenes", []) if isinstance(s, dict) and s.get("title")][:n + 1]
     if len(outline["scenes"]) < n - 2:
         raise ValueError(f"outline has only {len(outline['scenes'])} chapters")
     outline = _common(outline)
-    scenes = _write_scenes(cfg, outline, SYSTEM_STORY, context)
+    scenes = _write_scenes(cfg, outline, SYSTEM_STORY, context, fmt)
     beats = [dict(b, scene=k) for k, s in enumerate(scenes) for b in s["beats"]]
-    spec = {**outline, "kind": "long", "seed": seed, "scenes": [s["title"] for s in scenes], "beats": beats}
+    spec = {**outline, "kind": "long", "format": "series" if named else "story", "seed": seed,
+            "scenes": [s["title"] for s in scenes], "beats": beats}
     if series is not None:
         if series.get("new"):
+            ent = re.sub(r"[^A-Z]", "", str(outline.get("entity") or "").upper())[:12]
             spec["series"] = {"id": re.sub(r"\W+", "-", outline.get("topic", "s").lower())[:40],
                               "series_title": str(outline.get("series_title") or outline["title"])[:40],
                               "series_plan": str(outline.get("series_plan") or ""), "part": 1, "parts": parts,
                               "seed": seed}
+            if named and ent:
+                spec["series"].update(entity=ent, hook=str(outline.get("series_hook") or "")[:40])
         else:
-            spec["series"] = {k: series[k] for k in ("id", "series_title", "series_plan", "seed")} | \
-                             {"part": series["part"], "parts": parts}
+            spec["series"] = {k: series[k] for k in ("id", "series_title", "series_plan", "seed", "entity", "hook")
+                              if k in series} | {"part": series["part"], "parts": parts}
         spec["series"]["summary"] = outline.get("topic", "")
-        spec["title"] = f"{spec['series']['series_title']} | भाग {spec['series']['part']}"
+        sr = spec["series"]
+        if sr.get("entity"):  # Eiko-style: "KARAAL Part 2 - Hindi Horror Story | The Night Highway"
+            spec["title"] = (f"{sr['entity']} Part {sr['part']} - Hindi Horror Story"
+                             + (f" | {sr['hook']}" if sr.get("hook") else ""))[:100]
+            spec["thumb_label"] = f"HINDI HORROR STORY • PART {sr['part']}"
+            spec["thumb_big"] = sr["entity"]
+            spec["thumb_words"] = re.sub(r"[^A-Za-z0-9 !?'@]", "", str(outline.get("thumb_words") or "")).upper()[:28]
+        else:
+            spec["title"] = f"{sr['series_title']} | भाग {sr['part']}"
     print(f"   long story: {len(beats)} beats, {_words(beats)} words")
     return spec
 
 
-def next_series(history: list[dict], parts: int) -> dict:
-    """Continue the latest unfinished series, or start a new one."""
-    eps = [h for h in history if h.get("kind") == "long" and h.get("series")]
+# ─── Sleep Specials: 45-55 min calm narration of real mysteries (Wikipedia-grounded) ───────────────────
+SYSTEM_SLEEP = ("You write 'Sleep Special' episodes for a Hindi mystery channel: long, calm, soothing narration that "
+                "people listen to at bedtime — fascinating real mysteries, eerie places and strange history, told "
+                "slowly and gently like a warm late-night radio host talking to one friend. You ONLY use facts "
+                "stated in the SOURCE text you are given; legends are framed as legends ('कहा जाता है'), never as "
+                "proven. No jump-scares, no shouting, no cliffhanger panic. Reply with JSON only.\n" + RULES)
+
+SLEEP_DELIVERY = """Delivery: slow, soft and soothing, never dramatic. Long flowing sentences are fine. Paint calm,
+vivid pictures (the sound of waves, the dust of an old fort, the cold night sky). Use "..." for gentle pauses.
+Do not add a "mood" field."""
+
+
+def _sleep_plan(cfg: dict, history: list[dict], k: int) -> dict:
+    f = cfg["facts"]
+    used = {str(t).lower() for h in history for t in (h.get("wiki_titles") or [h.get("wiki_title", "")]) if t}
+    blocked = {b.lower() for b in f.get("blocked", [])}
+    themes = [h.get("theme", "") for h in history if h.get("format") == "sleep"][-12:]
+    pool = [t for t in f["topics"] if t.lower() not in used | blocked]
+    random.shuffle(pool)
+    plan = chat_json(cfg["llm"]["providers"], SYSTEM_SLEEP, f"""Plan one 50-minute Hindi "Sleep Special" episode.
+Choose ONE theme (examples: the ocean's deepest mysteries; forts and palaces where time stopped; strange sounds
+nobody can explain; ships and lighthouses that went silent; mysteries of the night sky; abandoned cities).
+Recent themes (do not repeat): {"; ".join(themes) or "none"}
+Pick {k + 3} real topics for the theme, each an EXACT English Wikipedia article title with a long article.
+Ideas you may use: {"; ".join(pool[:30])}
+Never use: {"; ".join(sorted(used | blocked))[:2500] or "none"}
+Return JSON: {{"theme": "English theme", "title": "English YouTube title ending with (Sleep Special), max 70
+characters, e.g. Ocean's Deepest Secrets Revealed (Sleep Special)", "thumb_words": "2-4 English words in CAPITALS",
+"description": "3 calm Hindi sentences for YouTube", "tags": ["10 English/Hinglish search tags"],
+"topics": ["exact Wikipedia title", ...]}}""", temperature=0.9, max_tokens=3000)
+    arts = []
+    for t in plan.get("topics", []):
+        if len(arts) == k:
+            break
+        try:
+            a = wiki.article(str(t), f.get("wikipedia_lang", "en"))
+        except Exception as e:  # noqa: BLE001
+            print(f"   ! Wikipedia lookup failed for {t}: {e}")
+            continue
+        if a and len(a["text"]) >= 2500 and a["title"].lower() not in used | blocked \
+                and a["title"] not in [x["title"] for x in arts]:
+            arts.append(a)
+    plan["articles"] = arts
+    return plan
+
+
+def sleep_special(cfg: dict, history: list[dict]) -> dict:
+    fmt = cfg["formats"]["sleep"]
+    k = int(fmt.get("segments", 5))
+    for _ in range(3):
+        plan = _sleep_plan(cfg, history, k)
+        if len(plan["articles"]) >= max(3, k - 1):
+            break
+        print(f"   ! only {len(plan['articles'])} usable Wikipedia topics; planning again")
+    else:
+        raise RuntimeError("could not find enough Wikipedia topics for a Sleep Special")
+    arts = plan["articles"]
+    print("   sleep special: " + plan.get("theme", "") + " — " + "; ".join(a["title"] for a in arts))
+    per_seg = int(fmt.get("chapters_per_segment", 6))
+    scenes_all, beats, sources = [], [], []
+    for si, a in enumerate(arts):
+        first, last = si == 0, si == len(arts) - 1
+        outline = chat_json(cfg["llm"]["providers"], SYSTEM_SLEEP, f"""SOURCE (Wikipedia "{a['title']}"):
+{a['text'][:9000]}
+
+This is part {si + 1} of {len(arts)} of the Sleep Special "{plan.get('title', '')}" (theme: {plan.get('theme', '')}).
+Plan this part as exactly {per_seg} chapters that walk calmly through the SOURCE: the place/setting, the history,
+the strange events, what people reported, what is known and what is still unknown.
+{"Chapter 1 begins with a warm welcome: tell the listener to get comfortable, dim the lights and relax." if first else
+ "Chapter 1 begins with a gentle transition from the previous story."}
+{"The last chapter ends the episode with a soft good-night and asks which mystery they liked most." if last else ""}
+Return JSON: {{"segment_title": "short Hindi title of this mystery", "characters": [],
+"scenes": [{{"title": "short Hindi chapter title", "summary": "English: which facts from the SOURCE it covers"}}]}}""",
+                            temperature=0.7, max_tokens=3000)
+        outline["scenes"] = [s for s in outline.get("scenes", []) if isinstance(s, dict) and s.get("title")][:per_seg]
+        if len(outline["scenes"]) < 3:
+            print(f"   ! skipped {a['title']}: outline too thin")
+            continue
+        outline.update(title=plan.get("title", ""), topic=a["title"])
+        ctx = (f"SOURCE (Wikipedia \"{a['title']}\"), use ONLY these facts:\n{a['text'][:9000]}\n\n"
+               "Write calm, soothing Sleep Special narration.")
+        ok = None
+        for attempt in range(3):
+            scenes = _write_scenes(cfg, outline, SYSTEM_SLEEP, ctx, fmt, SLEEP_DELIVERY)
+            script = "\n".join(b["text"] for sc in scenes for b in sc["beats"])
+            problems = _check(cfg, script, a["text"][:9000])
+            if not problems:
+                ok = scenes
+                break
+            print(f"   fact-check ({a['title']}) flagged {len(problems)}: {problems[:2]}")
+            ctx += ("\n\nA fact-checker rejected the previous draft for: " + " | ".join(problems[:8])
+                    + "\nAvoid all of these.")
+        if not ok:
+            print(f"   ! dropped {a['title']}: did not pass the fact-check")
+            continue
+        for sc in ok:
+            n = len(scenes_all)
+            scenes_all.append(sc["title"] if sc is not ok[0] else str(outline.get("segment_title") or sc["title"]))
+            beats += [dict(b, scene=n, mood="sleep") for b in sc["beats"]]
+        sources.append(a)
+    if len(sources) < 3:
+        raise RuntimeError(f"only {len(sources)} Sleep Special parts passed the fact-check")
+    spec = _common({"title": plan.get("title", ""), "thumb_text": plan.get("thumb_words", ""),
+                    "topic": plan.get("theme", ""), "description": plan.get("description", ""),
+                    "tags": plan.get("tags", []), "ambience": "rain", "characters": []})
+    title = re.sub(r"\s*\(?sleep special\)?\s*$", "", plan.get("title", ""), flags=re.I).strip()[:75]
+    spec.update(kind="long", format="sleep", theme=plan.get("theme", ""), beats=beats, scenes=scenes_all,
+                title=f"{title} (Sleep Special)", wiki_titles=[a["title"] for a in sources],
+                sources=[{"title": a["title"], "url": a["url"]} for a in sources],
+                thumb_label="SLEEP SPECIAL • हिंदी",
+                thumb_words=re.sub(r"[^A-Za-z0-9 !?']", "", str(plan.get("thumb_words") or title)).upper()[:28])
+    print(f"   sleep special: {len(beats)} beats, {_words(beats)} words, {len(sources)} mysteries")
+    return spec
+
+
+def next_series(history: list[dict], parts: int, named: bool = False) -> dict:
+    """Continue the latest unfinished series, or start a new one. named=True only continues Eiko-style
+    series (ones with a named entity)."""
+    eps = [h for h in history if h.get("kind") == "long" and h.get("series")
+           and (not named or h["series"].get("entity"))]
     if eps:
         last = eps[-1]["series"]
-        if last.get("part", parts) < parts:
+        if last.get("part", parts) < last.get("parts", parts):
             same = [e["series"] for e in eps if e["series"].get("id") == last.get("id")]
             return {**last, "part": last["part"] + 1,
                     "so_far": " | ".join(f"Part {s['part']}: {s.get('summary', '')}" for s in same)}

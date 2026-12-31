@@ -29,7 +29,7 @@ def _kaggle(*args, check=True) -> str:
 
 def run(script_path: str, params: dict, slug: str, out_dir: str, accelerator: str = "NvidiaTeslaT4",
         timeout_minutes: float = 150, requeue_after_minutes: float = 45, max_requeues: int = 1,
-        fallback_accelerator: str | None = "NvidiaTeslaP100") -> str:
+        fallback_accelerator: str | None = "NvidiaTeslaP100", datasets: list[str] | None = None) -> str:
     """Returns the directory holding the kernel's output files. Raises if the kernel never completed."""
     if not have_credentials():
         raise RuntimeError("KAGGLE_USERNAME / KAGGLE_KEY not set")
@@ -44,7 +44,7 @@ def run(script_path: str, params: dict, slug: str, out_dir: str, accelerator: st
         with open(os.path.join(work, "kernel-metadata.json"), "w") as fh:
             json.dump({"id": kid, "title": slug, "code_file": "run.py", "language": "python", "kernel_type": "script",
                        "is_private": True, "enable_gpu": True, "machine_shape": acc, "enable_internet": True,
-                       "dataset_sources": [], "competition_sources": [], "kernel_sources": []}, fh)
+                       "dataset_sources": list(datasets or []), "competition_sources": [], "kernel_sources": []}, fh)
 
     write_meta(accelerator)
     quota = _kaggle("quota", check=False).strip()

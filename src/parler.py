@@ -31,6 +31,8 @@ STYLES = {
     "whisper": ("{s} speaks slowly in a deep, low-pitched, mysterious and suspenseful tone, softly, almost "
                 "whispering.", 1.0, -2.5),
     "reveal": ("{s} speaks slowly and dramatically in a deep, low-pitched, serious and weighty tone.", 0.98, 0.0),
+    "sleep": ("{s} speaks slowly, softly and soothingly in a deep, warm, low-pitched voice, like a calm late-night "
+              "storyteller.", 0.97, -2.0),
 }
 
 
@@ -50,7 +52,7 @@ class Narrator:
         log(f"   voice: Indic Parler-TTS ({speaker}) loaded in {time.time() - t:.0f}s")
 
     def _gen(self, items: list[tuple[str, str]]) -> list[np.ndarray]:
-        descs = [STYLES.get(m, STYLES["calm"])[0].format(s=self.speaker) + " " + TAIL for _, m in items]
+        descs = [describe(self.speaker, m) for _, m in items]
         d = self.dtok(descs, return_tensors="pt", padding=True)
         p = self.tok([t for t, _ in items], return_tensors="pt", padding=True)
         with self.torch.inference_mode():
@@ -89,17 +91,26 @@ class Narrator:
         return out  # type: ignore[return-value]
 
     def _finish(self, a: np.ndarray, mood: str) -> np.ndarray:
-        a = _trim(a, self.sr)
-        tempo, gain_db = STYLES.get(mood, STYLES["calm"])[1:]
-        rms = float(np.sqrt(np.mean(a ** 2))) or 1e-6
-        a = a * (10 ** ((-20 + gain_db) / 20) / rms)  # even loudness line to line
-        with tempfile.TemporaryDirectory() as td:
-            src, dst = Path(td) / "a.f32", Path(td) / "b.f32"
-            src.write_bytes(np.clip(a, -1, 1).astype(np.float32).tobytes())
-            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "f32le", "-ar", str(self.sr), "-ac", "1",
-                            "-i", str(src), "-af", f"atempo={tempo},aresample={self.sr_out}", "-f", "f32le",
-                            str(dst)], check=True)
-            return np.frombuffer(dst.read_bytes(), np.float32).copy()
+        return finish(a, self.sr, mood, self.sr_out)
+
+
+def describe(speaker: str, mood: str) -> str:
+    return STYLES.get(mood, STYLES["calm"])[0].format(s=speaker) + " " + TAIL
+
+
+def finish(a: np.ndarray, sr: int, mood: str, sr_out: int) -> np.ndarray:
+    """Trim, level and re-time one raw model clip (also used for clips voiced on the Kaggle GPU)."""
+    a = _trim(np.asarray(a, np.float32), sr)
+    tempo, gain_db = STYLES.get(mood, STYLES["calm"])[1:]
+    rms = float(np.sqrt(np.mean(a ** 2))) or 1e-6
+    a = a * (10 ** ((-20 + gain_db) / 20) / rms)  # even loudness line to line
+    with tempfile.TemporaryDirectory() as td:
+        src, dst = Path(td) / "a.f32", Path(td) / "b.f32"
+        src.write_bytes(np.clip(a, -1, 1).astype(np.float32).tobytes())
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", "1",
+                        "-i", str(src), "-af", f"atempo={tempo},aresample={sr_out}", "-f", "f32le", str(dst)],
+                       check=True)
+        return np.frombuffer(dst.read_bytes(), np.float32).copy()
 
 
 def _trim(a: np.ndarray, sr: int, thresh: float = 0.01) -> np.ndarray:

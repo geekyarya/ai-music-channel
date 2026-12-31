@@ -1,5 +1,7 @@
 # Runs ON KAGGLE (free T4/P100 GPU), pushed by src/kaggle_run.py for src/visuals.py.
-# Draws one dark cinematic picture per beat with SDXL and writes img_000.png, img_001.png, … + result.json.
+# 1) optional: voices every narration line with Indic Parler-TTS (from the private dataset made by
+#    scripts/voice_model_to_kaggle.py) → voice_000.wav, … (raw model output) + voice.json
+# 2) draws one cinematic picture per beat with SDXL → img_000.png, … + result.json
 PARAMS_B64 = "__PARAMS_B64__"
 
 import base64
@@ -24,6 +26,82 @@ def save():
     json.dump(RESULT, open(os.path.join(OUT, "result.json"), "w"), indent=1)
 
 
+def voice_lines(V):
+    """Indic Parler-TTS on the GPU, in batches; one retry for mumbled/runaway lines."""
+    import glob
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-input",
+                    "git+https://github.com/huggingface/parler-tts.git"], capture_output=True, text=True)
+    import numpy as np
+    import scipy.io.wavfile as wf
+    import torch
+    from parler_tts import ParlerTTSForConditionalGeneration
+    from transformers import AutoTokenizer
+    cfgs = [c for c in glob.glob("/kaggle/input/**/config.json", recursive=True)
+            if os.path.exists(os.path.join(os.path.dirname(c), "preprocessor_config.json"))
+            or "parler" in open(c).read().lower()]
+    if not cfgs:
+        raise RuntimeError("voice model dataset not attached")
+    mdir = os.path.dirname(cfgs[0])
+    log(f"voice model: {mdir}")
+    model = ParlerTTSForConditionalGeneration.from_pretrained(mdir).to("cuda").eval()
+    tok = AutoTokenizer.from_pretrained(mdir)
+    dtok = AutoTokenizer.from_pretrained(model.config.text_encoder._name_or_path)
+    sr = model.config.sampling_rate
+    lines = V["lines"]  # [{"text", "desc"}]
+
+    def gen(idx, seed):
+        torch.manual_seed(seed)
+        d = dtok([lines[i]["desc"] for i in idx], return_tensors="pt", padding=True).to("cuda")
+        p = tok([lines[i]["text"] for i in idx], return_tensors="pt", padding=True).to("cuda")
+        with torch.inference_mode():
+            g = model.generate(input_ids=d.input_ids, attention_mask=d.attention_mask,
+                               prompt_input_ids=p.input_ids, prompt_attention_mask=p.attention_mask,
+                               do_sample=True, return_dict_in_generate=True)
+        if not hasattr(g, "audios_length"):
+            return [g.cpu().numpy().squeeze().astype(np.float32)]
+        return [g.sequences[k, :g.audios_length[k]].cpu().float().numpy() for k in range(len(idx))]
+
+    def ok(a, text):
+        dur = len(a) / sr
+        return 0.03 * len(text) < dur < 0.16 * len(text) + 2.0
+
+    order = sorted(range(len(lines)), key=lambda i: len(lines[i]["text"]))
+    B = int(V.get("batch", 12))
+    files = {}
+    for b in range(0, len(order), B):
+        idx = order[b:b + B]
+        try:
+            clips = gen(idx, 1000 + b)
+        except Exception as e:  # noqa: BLE001
+            log(f"voice batch failed ({e}); one by one")
+            clips = [gen([i], 1000 + i)[0] for i in idx]
+        for i, a in zip(idx, clips):
+            if not ok(a, lines[i]["text"]):
+                try:
+                    a = gen([i], 77 + i)[0]
+                except Exception:  # noqa: BLE001
+                    pass
+            path = os.path.join(OUT, f"voice_{i:03d}.wav")
+            wf.write(path, sr, (np.clip(a, -1, 1) * 32767).astype(np.int16))
+            files[i] = os.path.basename(path)
+        log(f"voice {min(b + B, len(order))}/{len(lines)}")
+    json.dump({"sr": sr, "files": files}, open(os.path.join(OUT, "voice.json"), "w"))
+    model.to("cpu")
+    torch.cuda.empty_cache()
+
+
+if P.get("voice"):
+    try:
+        voice_lines(P["voice"])
+    except Exception as e:  # noqa: BLE001
+        RESULT["notes"].append(f"voice: {type(e).__name__}: {e}"[:400])
+        log(f"voice FAILED: {e}")
+    save()
+
+if not P.get("prompts"):
+    save()
+    log("no pictures requested")
+    sys.exit(0)
 log("installing…")
 p = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-input", "-U", "diffusers>=0.34",
                     "accelerate>=1.6"], capture_output=True, text=True)

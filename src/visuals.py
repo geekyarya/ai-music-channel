@@ -38,19 +38,44 @@ def _fit(src: str, dst: str, size: tuple[int, int]) -> str:
     return dst
 
 
-def _kaggle(ps, cfg, out, size, kind) -> list[str | None]:
+def _kaggle(ps, cfg, out, size, kind, voice_lines=None, wait=None) -> list[str | None]:
     if not kaggle_run.have_credentials():
         raise RuntimeError("no Kaggle credentials")
     im = cfg["images"]
     slug = im["kaggle_slug_long"] if kind == "long" else im["kaggle_slug_short"]
-    wait = im["kaggle_wait_minutes_long"] if kind == "long" else im["kaggle_wait_minutes_short"]
+    wait = wait or (im["kaggle_wait_minutes_long"] if kind == "long" else im["kaggle_wait_minutes_short"])
     src = os.path.join(out, "kaggle")
-    kaggle_run.run(os.path.join(HERE, "sdxl_kernel.py"),
-                   {"prompts": [{k: p[k] for k in ("p1", "p2", "seed")} for p in ps],
-                    "negative": " ".join(im["negative"].split()), "size": list(size), "steps": im.get("steps", 28)},
-                   slug, src, timeout_minutes=wait, requeue_after_minutes=min(30, wait / 2), max_requeues=1)
+    params = {"prompts": [{k: p[k] for k in ("p1", "p2", "seed")} for p in ps],
+              "negative": " ".join(im["negative"].split()), "size": list(size), "steps": im.get("steps", 28)}
+    datasets = []
+    if voice_lines:
+        params["voice"] = {"lines": voice_lines, "batch": 12}
+        datasets = [f"{os.environ.get('KAGGLE_USERNAME', '').strip()}/{im.get('voice_dataset', 'indic-parler-tts-ngr')}"]
+    kaggle_run.run(os.path.join(HERE, "sdxl_kernel.py"), params, slug, src, timeout_minutes=wait,
+                   requeue_after_minutes=min(30, wait / 2), max_requeues=1, datasets=datasets)
     return [os.path.join(src, f"img_{i:03d}.png") if os.path.exists(os.path.join(src, f"img_{i:03d}.png"))
             else None for i in range(len(ps))]
+
+
+def gpu_prefetch(spec: dict, cfg: dict, out: str, size: tuple[int, int], voice_lines: list[dict],
+                 wait: float) -> dict:
+    """One Kaggle GPU session voices every line AND draws every picture (long videos).
+    Returns {"prompts", "images": [path|None per beat], "voice": {line index: wav path}}; empty on failure."""
+    ps = prompts(spec, cfg)
+    try:
+        got = _kaggle(ps, cfg, out, size, "long", voice_lines=voice_lines, wait=wait)
+    except Exception as e:  # noqa: BLE001
+        print(f"   ! Kaggle GPU session failed: {type(e).__name__}: {str(e)[:300]}")
+        return {"prompts": ps, "images": [None] * len(ps), "voice": {}}
+    src = os.path.join(out, "kaggle")
+    vj = os.path.join(src, "voice.json")
+    voice = {}
+    if os.path.exists(vj):
+        import json
+        voice = {int(i): os.path.join(src, f) for i, f in json.load(open(vj))["files"].items()
+                 if os.path.exists(os.path.join(src, f))}
+    print(f"   Kaggle GPU: {len(voice)}/{len(voice_lines)} voice lines, {sum(1 for g in got if g)}/{len(ps)} pictures")
+    return {"prompts": ps, "images": got, "voice": voice}
 
 
 def _hf_space(ps, cfg, out, size, kind, todo) -> list[str | None]:
@@ -126,13 +151,20 @@ def procedural(prompt: str, size: tuple[int, int], seed: int, path: str) -> str:
     return path
 
 
-def make(spec: dict, cfg: dict, out: str, size: tuple[int, int], kind: str, backends=None) -> dict:
+def make(spec: dict, cfg: dict, out: str, size: tuple[int, int], kind: str, backends=None,
+         prefetched: dict | None = None) -> dict:
     """Returns {"paths": [one jpg per beat], "used": {backend: count}}."""
     os.makedirs(out, exist_ok=True)
-    ps = prompts(spec, cfg)
+    ps = prefetched["prompts"] if prefetched else prompts(spec, cfg)
     final = [os.path.join(out, f"beat_{i:03d}.jpg") for i in range(len(ps))]
     have = [None] * len(ps)
     used = {}
+    if prefetched:  # pictures already drawn in the long video's Kaggle GPU session
+        for i, g in enumerate(prefetched["images"]):
+            if g:
+                have[i] = _fit(g, final[i], size)
+                used["kaggle"] = used.get("kaggle", 0) + 1
+        backends = [b for b in (backends or cfg["images"]["backends"]) if b != "kaggle"]
     for b in backends or cfg["images"]["backends"]:
         todo = [i for i, x in enumerate(have) if not x]
         if not todo:

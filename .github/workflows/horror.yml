@@ -18,8 +18,13 @@ on:
         type: choice
         options: ["auto", "story", "fact"]
         default: "auto"
+      format:
+        description: "Long: series (Eiko-style horror series part) / sleep (Sleep Special) / story / auto (today's plan)"
+        type: choice
+        options: ["auto", "series", "sleep", "story"]
+        default: "auto"
       series:
-        description: "Long: series part? (auto = only on Fridays)"
+        description: "Long story format only: weekly series part? (auto = only on Fridays)"
         type: choice
         options: ["auto", "yes", "no"]
         default: "auto"
@@ -56,7 +61,7 @@ concurrency:
 jobs:
   make-and-post:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 350   # Sleep Specials are ~50 min videos
     steps:
       - uses: actions/checkout@v4
 
@@ -123,6 +128,7 @@ jobs:
           IN_KIND: ${{ inputs.kind }}
           IN_SHORT_TYPE: ${{ inputs.short_type }}
           IN_SERIES: ${{ inputs.series }}
+          IN_FORMAT: ${{ inputs.format }}
           IN_IMAGES: ${{ inputs.images }}
           IN_UPLOAD: ${{ inputs.upload }}
           IN_PUBLISH_RUN: ${{ inputs.publish_run }}
@@ -143,7 +149,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
             ARGS=(--kind "$DUE_KIND")
           else
-            ARGS=(--kind "$IN_KIND" --short-type "$IN_SHORT_TYPE" --series "$IN_SERIES")
+            ARGS=(--kind "$IN_KIND" --short-type "$IN_SHORT_TYPE" --series "$IN_SERIES" --format "${IN_FORMAT:-auto}")
             [ -n "$IN_IMAGES" ] && ARGS+=(--images "$IN_IMAGES")
             [ "$IN_UPLOAD" = "true" ] || ARGS+=(--no-upload)
           fi

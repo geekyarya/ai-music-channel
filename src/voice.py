@@ -49,6 +49,7 @@ MOOD = {
     "fast":    (20, 2, 1.05, 0.25),
     "whisper": (-14, -3, 0.55, 0.60),
     "reveal":  (-22, -8, 1.08, 0.95),
+    "sleep":   (-12, -6, 0.80, 0.90),   # Sleep Specials: slow, soft, soothing
 }
 PAUSE = 0.45  # a "..." inside a line
 
@@ -101,15 +102,53 @@ def _tts(items: list[tuple[str, str, str, float]], voice: str, tmp: str) -> list
 _PARLER = None
 
 
+def pieces(beats: list[dict]) -> list[tuple[str, str, int]]:
+    """Every spoken line in order: (text, mood, beat index). A "..." inside a beat splits it (dramatic pause)."""
+    out = []
+    for i, b in enumerate(beats):
+        m = mood_of(beats, i)
+        for piece in [x.strip(" ,") for x in re.split(r"\.{3,}|…", b["text"])]:
+            if piece:
+                out.append((piece, m, i))
+    return out
+
+
+def gpu_lines(beats: list[dict], engine: dict) -> list[dict]:
+    """What the Kaggle GPU should voice: spoken-Hindi text + a written direction per line."""
+    import hindi_speech
+    from parler import describe
+    return [{"text": hindi_speech.spoken(t), "desc": describe(engine.get("speaker", "Aman"), m)}
+            for t, m, _ in pieces(beats)]
+
+
 def _parler(items: list[tuple[str, str]], engine: dict) -> list[np.ndarray] | None:
-    """Realistic narrator (Indic Parler-TTS, as in Daily Curio). None → caller falls back to Edge."""
+    """Realistic narrator (Indic Parler-TTS, as in Daily Curio). Uses clips already voiced on the Kaggle GPU
+    (engine["gpu_clips"]: {line index: wav path}); any missing lines are voiced on this CPU if there are few
+    enough. None → caller falls back to Edge."""
     global _PARLER
     try:
+        import scipy.io.wavfile as wf
         import hindi_speech
-        from parler import Narrator
-        if _PARLER is None:
-            _PARLER = Narrator(engine.get("speaker", "Aman"), int(engine.get("batch", 6)), SR)
-        return _PARLER.synth_many([(hindi_speech.spoken(t), m) for t, m in items])
+        from parler import finish
+        out: list[np.ndarray | None] = [None] * len(items)
+        for i, path in (engine.get("gpu_clips") or {}).items():
+            i = int(i)
+            if i < len(items) and os.path.exists(path):
+                sr, a = wf.read(path)
+                out[i] = finish(a.astype(np.float32) / 32768.0, sr, items[i][1], SR)
+        todo = [i for i, x in enumerate(out) if x is None]
+        if todo:
+            chars = sum(len(items[i][0]) for i in todo)
+            if chars > int(engine.get("cpu_max_chars", 4000)):  # ~15 min of CPU work at most
+                raise RuntimeError(f"{len(todo)} lines ({chars} chars) not voiced on the GPU; too many for the CPU")
+            from parler import Narrator
+            if _PARLER is None:
+                _PARLER = Narrator(engine.get("speaker", "Aman"), int(engine.get("batch", 6)), SR)
+            for i, c in zip(todo, _PARLER.synth_many([(hindi_speech.spoken(items[i][0]), items[i][1]) for i in todo])):
+                out[i] = c
+        if engine.get("gpu_clips"):
+            print(f"   voice: {len(items) - len(todo)} lines from the Kaggle GPU, {len(todo)} on the CPU")
+        return out  # type: ignore[return-value]
     except Exception as e:  # noqa: BLE001
         print(f"::warning::Realistic narrator failed ({type(e).__name__}: {str(e)[:300]}); using the backup voice")
         return None

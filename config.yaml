@@ -9,12 +9,12 @@ channel:
 
 # What gets made, and when (the cron lines in .github/workflows/horror.yml must match these slots).
 schedule:
-  # Two Shorts/Reels a day; they alternate "story" and "fact" (see data/history.json).
-  short_slots_utc: [[11, 37], [15, 37]]
-  # Long videos: Mon, Wed, Fri. Friday is the weekly multi-part series (Part 1 → 2 → 3, one part per week).
+  short_slots_utc: []            # Shorts are OFF (long formats only). To bring them back: [[11, 37], [15, 37]]
   long_slot_utc: [9, 7]
-  long_days: [0, 2, 4]          # Monday=0
-  series_day: 4                 # Friday
+  long_days: [0, 1, 2, 3, 4, 5, 6]
+  # what each day's long video is (Monday=0): Eiko-style horror series parts and Sleep Specials
+  long_plan: {0: series, 1: sleep, 2: series, 3: sleep, 4: series, 5: sleep, 6: series}
+  series_day: 4                 # (old weekly series, used only by --format story)
   series_parts: 3
 
 short:
@@ -33,6 +33,29 @@ long:
   height: 1080
 
 # Free Microsoft Edge neural voices (no key). Slow and low for an eerie delivery.
+formats:
+  # Eiko-style horror series: one original named entity, 3 parts of ~22 min, English title
+  # "NAME Part 2 - Hindi Horror Story | Hook". Realistic voice ≈ 2.7 Hindi words/s.
+  series:
+    named_entity: true
+    parts: 3
+    min_minutes: 19
+    max_minutes: 27
+    scenes: 16
+    beats_per_scene: 5
+    beat_words: [40, 48]
+    chapters_per_call: 2
+  # Kaushik-style "Sleep Special": 45-55 min of calm narration through 5 real mysteries on one theme
+  # (Wikipedia-grounded and fact-checked). Slow soothing voice ≈ 2.3 words/s.
+  sleep:
+    segments: 5
+    min_minutes: 42
+    max_minutes: 56
+    chapters_per_segment: 6
+    beats_per_scene: 4
+    beat_words: [50, 60]
+    chapters_per_call: 2
+
 # Narrator. engine "parler" = realistic Indic Parler-TTS voice (ai4bharat, same narrator as Daily Curio; runs on
 # the runner CPU, needs the HF_TOKEN secret). Each line gets a mood direction (curious/calm/tense/fast/whisper/
 # reveal). Anything else, or any failure → the Edge voices below (automatic backup).
@@ -56,7 +79,9 @@ images:
   kaggle_slug_short: "ngr-horror-short"
   kaggle_slug_long: "ngr-horror-long"
   kaggle_wait_minutes_short: 45   # queue + run; after this the Short falls back to hf_space
-  kaggle_wait_minutes_long: 120
+  kaggle_wait_minutes_long: 150
+  kaggle_wait_minutes_sleep: 230
+  voice_dataset: "indic-parler-tts-ngr"   # private Kaggle copy of the narrator model (voice-model-to-kaggle.yml)
   steps: 28
   hf_spaces: ["black-forest-labs/FLUX.1-schnell"]
   style: >-
