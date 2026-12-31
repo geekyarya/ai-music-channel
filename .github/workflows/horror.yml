@@ -163,6 +163,7 @@ jobs:
           name: horror-${{ github.run_number }}
           path: |
             out/*/video.mp4
+            out/*/reel.mp4
             out/*/thumbnail.jpg
             out/*/script.json
             out/*/metadata.json

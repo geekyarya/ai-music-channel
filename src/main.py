@@ -12,6 +12,7 @@ import json
 import os
 import random
 import re
+import subprocess
 import sys
 
 import yaml
@@ -145,7 +146,7 @@ def metadata(spec: dict, cfg: dict, chapters: list[tuple[float, str]] | None = N
                                           "कौन सा रहस्य आपको सबसे दिलचस्प लगा? कमेंट में बताइए 👇", ai,
                                           " ".join(ht)]))
         return {"title": spec["title"][:100], "description": desc, "tags": list(dict.fromkeys(tags))[:30],
-                "caption": ""}
+                "caption": _reel_caption(spec, cfg, ["#sleepstory", "#mystery", "#rahasya"])}
     ht = _hashtags(spec, cfg, ["#HindiHorrorStory", "#BhootKiKahani"])
     s = spec.get("series")
     if s:
@@ -159,7 +160,65 @@ def metadata(spec: dict, cfg: dict, chapters: list[tuple[float, str]] | None = N
     else:
         series_line = ""
     desc = "\n\n".join(filter(None, [spec["description"], series_line, ch, eng, fiction, ai, " ".join(ht)]))
-    return {"title": spec["title"][:100], "description": desc, "tags": tags, "caption": ""}
+    return {"title": spec["title"][:100], "description": desc, "tags": tags,
+            "caption": _reel_caption(spec, cfg, ["#horrorseries"])}
+
+
+def _reel_caption(spec: dict, cfg: dict, extra: list[str]) -> str:
+    ht = list(dict.fromkeys(list(cfg["instagram"]["hashtags"]) + extra))[:20]
+    return "\n\n".join(filter(None, [
+        f"{spec['title']} 👻", spec.get("description", ""),
+        f"▶️ पूरी कहानी YouTube पर: {cfg['channel']['name']} 🔗 link in bio",
+        cfg["youtube"].get("engagement_line", ""), " ".join(ht)]))
+
+
+def teaser(spec: dict, cfg: dict, out: str, paths: list[str], times: list[tuple[float, float]], wt, audio: str,
+           tmp: str) -> str | None:
+    """60-90 s vertical Reel cut from a long video's opening (Instagram/Facebook can't take 20-50 min videos):
+    the same pictures on a blurred backdrop, word-timed captions, then "full story on YouTube"."""
+    from PIL import Image, ImageFilter
+    try:
+        beats = spec["beats"]
+        first = 0
+        if spec.get("format") == "sleep":  # skip the "get comfortable" welcome: start with the first mystery
+            first = next((i for i, b in enumerate(beats) if b.get("scene", 0) >= 1), 0)
+        t0 = times[first][0]
+        last = first
+        while last + 1 < len(beats) and times[last][1] - t0 < 58:
+            last += 1
+        while last > first and times[last][1] - t0 > 88:
+            last -= 1
+        t1 = times[last][1] + 0.4
+        dur = t1 - t0 + 3.5  # + end card
+        W, H = 1080, 1920
+        d = os.path.join(tmp, "teaser")
+        os.makedirs(d, exist_ok=True)
+        frames = []
+        for i in range(first, last + 1):
+            im = Image.open(paths[i]).convert("RGB")
+            bg = im.resize((round(im.width * H / im.height), H)).crop((0, 0, W, H)).filter(ImageFilter.GaussianBlur(28))
+            bg = Image.eval(bg, lambda x: int(x * 0.45))
+            fg = im.resize((W, round(im.height * W / im.width)), Image.LANCZOS)
+            bg.paste(fg, (0, (H - fg.height) // 2 - 80))
+            frames.append(os.path.join(d, f"v_{i:03d}.jpg"))
+            bg.save(frames[-1], quality=92)
+        starts = [times[i][0] - t0 for i in range(first, last + 1)]
+        lines = [(a - t0, b - t0, txt) for a, b, txt in subs.chunks(wt, max_chars=20, max_words=5)
+                 if t0 - 0.05 <= a < t1]
+        ser = spec.get("series") or {}
+        head = f"{ser['entity']} • भाग {ser['part']}" if ser.get("entity") else spec["title"].split("(")[0].strip()
+        extras = [(0.0, 3.4, head, "Title"), (t1 - t0, dur, "पूरी कहानी YouTube पर • link in bio", "Title")]
+        overlay = subs.render_overlay(lines, extras, dur, W, H, True, d)
+        aud = os.path.join(d, "audio.wav")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t0:.2f}", "-t", f"{dur:.2f}", "-i", audio,
+                        "-af", f"afade=t=out:st={dur - 2.5:.2f}:d=2.5,apad", "-t", f"{dur:.2f}", aud], check=True)
+        mp4 = render.assemble(frames, starts, dur, overlay, aud, os.path.join(out, "reel.mp4"), W, H, d, crf=20,
+                              calm=spec.get("format") == "sleep")
+        print(f"   teaser Reel: {dur:.0f}s (beats {first + 1}-{last + 1})")
+        return mp4
+    except Exception as e:  # noqa: BLE001
+        print(f"::warning::teaser Reel failed: {type(e).__name__}: {str(e)[:300]}")
+        return None
 
 
 def make(spec: dict, cfg: dict, out: str, images_backends=None) -> dict:
@@ -249,6 +308,7 @@ def make(spec: dict, cfg: dict, out: str, images_backends=None) -> dict:
                        backends=images_backends, prefetched=pre)
 
     print("🎬 rendering…")
+    reel = None if vertical else teaser(spec, cfg, out, vis["paths"], nar["times"], wt, audio, tmp)
     big = total > 15 * 60
     mp4 = render.assemble(vis["paths"], starts, total, overlay, audio, os.path.join(out, "video.mp4"), W, H, tmp,
                           crf=19 if vertical else (21 if big else 20), fps=24 if big else render.FPS, fast=big,
@@ -260,7 +320,7 @@ def make(spec: dict, cfg: dict, out: str, images_backends=None) -> dict:
     else:
         badge = f"भाग {spec['series']['part']}" if spec.get("series") else ("सच" if spec["kind"] == "short_fact" else "")
         thumb = render.thumbnail(thumb_img, spec["thumb_text"], os.path.join(out, "thumbnail.jpg"), badge)
-    return {"video": mp4, "thumb": thumb, "total": total, "chapters": chapters, "images": vis["used"],
+    return {"video": mp4, "thumb": thumb, "total": total, "chapters": chapters, "images": vis["used"], "reel": reel,
             "voice": f"parler:{cfg['narrator'].get('speaker', 'Aman')}" if nar.get("engine") == "parler" else v["voice"]}
 
 
@@ -331,6 +391,7 @@ def main():
                   fh, ensure_ascii=False, indent=1)
     print(f"   video: {made['total']:.1f}s, images {made['images']}")
 
+    args.reel = made.get("reel")
     publish(args, cfg, history, spec, meta, made["video"], made["thumb"], made["total"], made["images"], out)
 
 
@@ -351,19 +412,20 @@ def publish(args, cfg, history, spec, meta, video, thumb, total, images, out):
                                           meta["title"], meta["description"], meta["tags"], cfg, language="hi")
             except Exception as e:  # noqa: BLE001
                 errors.append(f"YouTube: {e}")
-        if args.kind == "short":
+        reel = video if args.kind == "short" else getattr(args, "reel", None)
+        if reel:
             import facebook
             import instagram
             if cfg["instagram"].get("enabled", True) and instagram.have_credentials():
                 try:
                     print("📤 Instagram Reel…")
-                    ig = instagram.post_reel(video, meta["caption"], cfg)
+                    ig = instagram.post_reel(reel, meta["caption"], cfg)
                 except Exception as e:  # noqa: BLE001
                     errors.append(f"Instagram: {e}")
             if cfg["facebook"].get("enabled", True) and facebook.have_credentials():
                 try:
                     print("📤 Facebook Reel…")
-                    fb = facebook.post_reel(video, meta["caption"], cfg)
+                    fb = facebook.post_reel(reel, meta["caption"], cfg)
                 except Exception as e:  # noqa: BLE001
                     errors.append(f"Facebook: {e}")
 
@@ -418,6 +480,7 @@ def publish_existing(args, cfg, history):
         print(f"::notice::Not publishing: {reason}")
         return
     thumb = os.path.join(d, "thumbnail.jpg")
+    args.reel = os.path.join(d, "reel.mp4") if os.path.exists(os.path.join(d, "reel.mp4")) else None
     print(f"📦 publishing reviewed video: [{spec['kind']}] {spec['title']}")
     publish(args, cfg, history, spec, meta, video, thumb if os.path.exists(thumb) else None,
             meta.get("seconds", 0), meta.get("images", {}), d)
