@@ -94,7 +94,8 @@ def voice_lines(V):
     # keep Kaggle's own CUDA torch: drop any torch pip pulled into the venv
     import glob
     import shutil
-    for d in glob.glob(f"{venv}/lib/python*/site-packages/torch*") + glob.glob(f"{venv}/lib/python*/site-packages/nvidia*"):
+    sp = f"{venv}/lib/python*/site-packages/"
+    for d in [g for pat in ("torch", "torch-*", "torchaudio", "torchaudio-*", "nvidia*") for g in glob.glob(sp + pat)]:
         log("voice: removing venv copy " + os.path.basename(d))
         shutil.rmtree(d, ignore_errors=True) if os.path.isdir(d) else os.remove(d)
     open("/tmp/voice.py", "w").write(VOICE_PY)
