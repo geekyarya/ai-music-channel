@@ -4,6 +4,11 @@ name: One-time setup - copy the narrator voice model to Kaggle
 # long videos. The Hugging Face token is only used here, on GitHub; it is never stored on Kaggle.
 on:
   workflow_dispatch:
+    inputs:
+      test_only:
+        description: "Only test voicing 3 lines on the Kaggle GPU (no upload)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,7 +23,20 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -q "kaggle>=2.2" six huggingface_hub
+      - name: Test voicing on the Kaggle GPU
+        if: ${{ inputs.test_only }}
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+        run: python -u scripts/kaggle_voice_test.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && inputs.test_only }}
+        with:
+          name: voice-test
+          path: /tmp/vt/
+          if-no-files-found: ignore
       - name: Download from Hugging Face and upload to Kaggle
+        if: ${{ !inputs.test_only }}
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}

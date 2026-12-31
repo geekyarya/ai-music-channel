@@ -110,6 +110,13 @@ def run(script_path: str, params: dict, slug: str, out_dir: str, accelerator: st
             except Exception:  # noqa: BLE001
                 pass
             log = raw
+    keep = [l for l in log.splitlines() if re.search(r"voice|VOICE|Error|error:|Traceback", l)][-60:]
+    if keep:
+        print("   ── Kaggle log (voice/errors) ──\n" + "\n".join("   " + l[:400] for l in keep))
+    res = os.path.join(out_dir, "result.json")
+    if os.path.exists(res):
+        for n in json.load(open(res)).get("notes", [])[:8]:
+            print("   kaggle note: " + n)
     if log:
         print("   ── Kaggle log (tail) ──\n" + "\n".join("   " + l for l in log[-2500:].splitlines()))
     if "complete" not in status:

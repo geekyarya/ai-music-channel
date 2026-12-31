@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 client_secret*.json
 assets/fonts/*.ttf
+!assets/fonts/Anton-Regular.ttf
 sample-preview.mp4
 preview-*.mp4
 preview-*.jpg

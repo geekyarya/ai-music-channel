@@ -87,22 +87,24 @@ def voice_lines(V):
     r = subprocess.run([f"{venv}/bin/pip", "install", "-q", "--no-input",
                         "git+https://github.com/huggingface/parler-tts.git", "protobuf>=5", "sentencepiece"],
                        capture_output=True, text=True)
+    log(f"voice pip exit {r.returncode}")
     if r.returncode:
-        log("voice pip: " + r.stderr[-1500:])
+        log("voice pip: " + r.stderr[-3000:])
     open("/tmp/voice.py", "w").write(VOICE_PY)
     json.dump(V, open("/tmp/voice_params.json", "w"))
     r = subprocess.run([f"{venv}/bin/python", "/tmp/voice.py", "/tmp/voice_params.json", OUT],
                        capture_output=True, text=True)
     print(r.stdout[-3000:], flush=True)
     if r.returncode:
-        raise RuntimeError("voice script failed: " + r.stderr[-1500:])
+        print("VOICE STDERR:\n" + r.stderr[-6000:], flush=True)
+        raise RuntimeError("voice script failed: " + r.stderr.strip()[-1200:])
 
 
 if P.get("voice"):
     try:
         voice_lines(P["voice"])
     except Exception as e:  # noqa: BLE001
-        RESULT["notes"].append(f"voice: {type(e).__name__}: {e}"[:400])
+        RESULT["notes"].append(f"voice: {type(e).__name__}: {e}"[:1500])
         log(f"voice FAILED: {e}")
     save()
 

@@ -269,6 +269,8 @@ def thumbnail_doc(img, words: str, label: str, out: str, big: str = "", W: int =
 
 ANTON = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "fonts",
                      "Anton-Regular.ttf")
+if not os.path.exists(ANTON):  # never fail a finished video over the cover font
+    ANTON = font_path(bold=True, latin=True)
 
 
 def thumbnail_rkk(img, words: str, side: str, out: str, W: int = 1280, H: int = 720) -> str:
