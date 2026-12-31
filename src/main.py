@@ -315,7 +315,9 @@ def make(spec: dict, cfg: dict, out: str, images_backends=None) -> dict:
                           calm=sleep)
     thumb_img = vis["paths"][min(len(vis["paths"]) - 1, len(vis["paths"]) // 3 if not vertical else 0)]
     if spec.get("thumb_words") or spec.get("thumb_label"):
-        thumb = render.thumbnail_doc(thumb_img, spec.get("thumb_words", ""), spec.get("thumb_label", ""),
+        cands = list((pre or {}).get("thumbs") or []) + [vis["paths"][i] for i in
+                                                         range(0, len(vis["paths"]), max(1, len(vis["paths"]) // 6))]
+        thumb = render.thumbnail_doc(cands or [thumb_img], spec.get("thumb_words", ""), spec.get("thumb_label", ""),
                                      os.path.join(out, "thumbnail.jpg"), spec.get("thumb_big", ""))
     else:
         badge = f"भाग {spec['series']['part']}" if spec.get("series") else ("सच" if spec["kind"] == "short_fact" else "")

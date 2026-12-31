@@ -38,7 +38,21 @@ def _fit(src: str, dst: str, size: tuple[int, int]) -> str:
     return dst
 
 
-def _kaggle(ps, cfg, out, size, kind, voice_lines=None, wait=None) -> list[str | None]:
+THUMB_STYLE = ("cinematic horror movie poster still, dramatic high contrast, strong rim light and a bright key light "
+               "on the face, vivid teal and orange colour grade, sharp focus, ultra detailed, 35mm, no text")
+
+
+def thumb_prompts(spec: dict, n: int = 2) -> list[dict]:
+    scene = spec.get("thumb_scene") or (spec["beats"][len(spec["beats"]) // 3]["visual"] if spec.get("beats") else "")
+    if not scene:
+        return []
+    chars = ", ".join(f"{c['name']}: {c.get('look', '')}" for c in spec.get("characters", [])
+                      if c["name"].split()[0].lower() in scene.lower())
+    return [{"p1": f"{scene}, {THUMB_STYLE}", "p2": ", ".join(filter(None, [chars, THUMB_STYLE])),
+             "seed": random.randint(1, 2 ** 31 - 1)} for _ in range(n)]
+
+
+def _kaggle(ps, cfg, out, size, kind, voice_lines=None, wait=None, thumbs=None) -> list[str | None]:
     if not kaggle_run.have_credentials():
         raise RuntimeError("no Kaggle credentials")
     im = cfg["images"]
@@ -48,6 +62,8 @@ def _kaggle(ps, cfg, out, size, kind, voice_lines=None, wait=None) -> list[str |
     params = {"prompts": [{k: p[k] for k in ("p1", "p2", "seed")} for p in ps],
               "negative": " ".join(im["negative"].split()), "size": list(size), "steps": im.get("steps", 28)}
     datasets = []
+    if thumbs:
+        params["thumbs"] = thumbs
     if voice_lines:
         params["voice"] = {"lines": voice_lines, "batch": 12}
         datasets = [f"{os.environ.get('KAGGLE_USERNAME', '').strip()}/{im.get('voice_dataset', 'indic-parler-tts-ngr')}"]
@@ -63,11 +79,12 @@ def gpu_prefetch(spec: dict, cfg: dict, out: str, size: tuple[int, int], voice_l
     Returns {"prompts", "images": [path|None per beat], "voice": {line index: wav path}}; empty on failure."""
     ps = prompts(spec, cfg)
     try:
-        got = _kaggle(ps, cfg, out, size, "long", voice_lines=voice_lines, wait=wait)
+        got = _kaggle(ps, cfg, out, size, "long", voice_lines=voice_lines, wait=wait, thumbs=thumb_prompts(spec))
     except Exception as e:  # noqa: BLE001
         print(f"   ! Kaggle GPU session failed: {type(e).__name__}: {str(e)[:300]}")
-        return {"prompts": ps, "images": [None] * len(ps), "voice": {}}
+        return {"prompts": ps, "images": [None] * len(ps), "voice": {}, "thumbs": []}
     src = os.path.join(out, "kaggle")
+    thumbs = sorted(os.path.join(src, f) for f in os.listdir(src) if f.startswith("thumb_") and f.endswith(".png"))
     vj = os.path.join(src, "voice.json")
     voice = {}
     if os.path.exists(vj):
@@ -75,7 +92,7 @@ def gpu_prefetch(spec: dict, cfg: dict, out: str, size: tuple[int, int], voice_l
         voice = {int(i): os.path.join(src, f) for i, f in json.load(open(vj))["files"].items()
                  if os.path.exists(os.path.join(src, f))}
     print(f"   Kaggle GPU: {len(voice)}/{len(voice_lines)} voice lines, {sum(1 for g in got if g)}/{len(ps)} pictures")
-    return {"prompts": ps, "images": got, "voice": voice}
+    return {"prompts": ps, "images": got, "voice": voice, "thumbs": thumbs}
 
 
 def _hf_space(ps, cfg, out, size, kind, todo) -> list[str | None]:

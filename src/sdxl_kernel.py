@@ -133,5 +133,13 @@ for i, pr in enumerate(P["prompts"]):
     if i % 5 == 0 or i == len(P["prompts"]) - 1:
         log(f"image {i + 1}/{len(P['prompts'])}")
         save()
+for k, pr in enumerate(P.get("thumbs") or []):  # dedicated thumbnail candidates (bright, poster-like)
+    try:
+        img = pipe(prompt=pr["p1"], prompt_2=pr["p2"], negative_prompt=P["negative"], width=W, height=H,
+                   num_inference_steps=int(P.get("steps", 28)) + 8, guidance_scale=6.5,
+                   generator=torch.Generator("cuda").manual_seed(int(pr["seed"]))).images[0]
+        img.save(os.path.join(OUT, f"thumb_{k}.png"))
+    except Exception as e:  # noqa: BLE001
+        RESULT["notes"].append(f"thumb {k}: {type(e).__name__}: {e}"[:300])
 save()
 log(f"finished: {len(RESULT['images'])} images")

@@ -311,7 +311,10 @@ def long_story(cfg: dict, history: list[dict], series: dict | None = None, fmt: 
             context += " Chapter 1 opens with a short, gripping recap of what happened so far (2-3 beats)."
     if named:
         extra += (',\n  "thumb_words": "2-4 English words in CAPITALS for the thumbnail (the scariest idea of this '
-                  'part, e.g. IT CAME BACK)"')
+                  'part, e.g. IT CAME BACK)"'
+                  ',\n  "thumb_scene": "English: ONE striking thumbnail picture for this part: a close-up of a '
+                  'terrified character\'s face (name them, give the look) filling one side, and the entity or '
+                  'threat clearly visible behind them on the other side; strong light on the face (max 40 words)"')
     outline = chat_json(cfg["llm"]["providers"], SYSTEM_STORY, f"""{ask}
 Do NOT repeat these earlier stories: {"; ".join(used[-40:]) or "none"}
 Make exactly {n} chapters: a hook in chapter 1, rising dread, scares spread through the whole video, a
@@ -325,6 +328,7 @@ Return JSON:
     scenes = _write_scenes(cfg, outline, SYSTEM_STORY, context, fmt)
     beats = [dict(b, scene=k) for k, s in enumerate(scenes) for b in s["beats"]]
     spec = {**outline, "kind": "long", "format": "series" if named else "story", "seed": seed,
+            "thumb_scene": str(outline.get("thumb_scene") or "")[:300],
             "scenes": [s["title"] for s in scenes], "beats": beats}
     if series is not None:
         if series.get("new"):
@@ -381,6 +385,9 @@ Never use: {"; ".join(sorted(used | blocked))[:2500] or "none"}
 Return JSON: {{"theme": "English theme", "title": "English YouTube title ending with (Sleep Special), max 70
 characters, e.g. Ocean's Deepest Secrets Revealed (Sleep Special)", "thumb_words": "2-4 English words in CAPITALS",
 "description": "3 calm Hindi sentences for YouTube", "tags": ["10 English/Hinglish search tags"],
+"thumb_scene": "English: ONE striking thumbnail picture: an awe-struck explorer's face (Indian, lit by a lantern
+or torch) filling one side, and the most mysterious place or object of the episode glowing behind on the other
+side (max 40 words)",
 "topics": ["exact Wikipedia title", ...]}}""", temperature=0.9, max_tokens=3000)
     arts = []
     for t in plan.get("topics", []):
@@ -461,7 +468,7 @@ Return JSON: {{"segment_title": "short Hindi title of this mystery", "characters
     spec.update(kind="long", format="sleep", theme=plan.get("theme", ""), beats=beats, scenes=scenes_all,
                 title=f"{title} (Sleep Special)", wiki_titles=[a["title"] for a in sources],
                 sources=[{"title": a["title"], "url": a["url"]} for a in sources],
-                thumb_label="SLEEP SPECIAL • हिंदी",
+                thumb_label="SLEEP SPECIAL • हिंदी", thumb_scene=str(plan.get("thumb_scene") or "")[:300],
                 thumb_words=re.sub(r"[^A-Za-z0-9 !?']", "", str(plan.get("thumb_words") or title)).upper()[:28])
     print(f"   sleep special: {len(beats)} beats, {_words(beats)} words, {len(sources)} mysteries")
     return spec
