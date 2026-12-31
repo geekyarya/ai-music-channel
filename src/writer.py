@@ -341,7 +341,7 @@ def long_story(cfg: dict, history: list[dict], series: dict | None = None, fmt: 
                   'around the rule, e.g. \'Panchvi Roti Mat Khana: Dadi Ka Purana Niyam\' or \'Raat 2:10 Baje Train '
                   'Mein Ginti Mat Karna\'"'
                   ',\n  "yt_description": "2-3 sentences in Hinglish (Latin letters): a hook question and what the '
-                  'listener will find out, no spoilers"'
+                  'listener will find out, no spoilers; never call it true, real or sachhi (it is fiction)"'
                   ',\n  "thumb_words": "2-3 Hinglish words in CAPITALS (Latin letters) for the thumbnail, e.g. 5VI ROTI? '
                   'or KOI PEECHHE HAI..."'
                   ',\n  "thumb_side": "optional 2-4 Hinglish words in CAPITALS for the top-right corner, e.g. RAAT 2:40 '
@@ -407,7 +407,10 @@ def _hinglish_meta(spec: dict, src: dict) -> None:
     if t:
         spec["title"] = t
     if src.get("yt_description"):
-        spec["description"] = str(src["yt_description"]).strip()
+        d = str(src["yt_description"]).strip()
+        # it is fiction: never claim it is a true story
+        d = re.sub(r"\b(sachh?i|sachchi|asli|real|true)\s+(aur\s+)?", "", d, flags=re.I)
+        spec["description"] = re.sub(r"  +", " ", d)
     spec["thumb_words"] = _latin(src.get("thumb_words"), 24).upper()
     spec["thumb_side"] = _latin(src.get("thumb_side"), 22).upper()
     spec["thumb_scene"] = str(src.get("thumb_scene") or spec.get("thumb_scene") or "")[:300]
