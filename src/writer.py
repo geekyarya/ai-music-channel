@@ -96,6 +96,22 @@ def _words(beats) -> int:
     return sum(len(b["text"].split()) for b in beats)
 
 
+SUBSCRIBE_LINES = [
+    "ऐसी ही और डरावनी कहानियों के लिए… चैनल को अभी सब्सक्राइब कर लीजिए।",
+    "अगर कहानी ने रोंगटे खड़े किए… तो चैनल को सब्सक्राइब ज़रूर करना।",
+    "रोज़ ऐसी कहानियाँ सुननी हैं? तो अभी सब्सक्राइब कर लो… और बेल दबा दो।",
+    "ऐसे और राज़ जानने हैं? चैनल को सब्सक्राइब कीजिए… अगली कहानी और डरावनी है।",
+]
+
+
+def add_subscribe(spec: dict) -> dict:
+    """Shorts end with a spoken subscribe ask (its own beat, shown with a SUBSCRIBE button on screen)."""
+    last = spec["beats"][-1]
+    spec["beats"].append({"text": random.choice(SUBSCRIBE_LINES), "visual": last["visual"], "mood": "calm",
+                          "cta": True})
+    return spec
+
+
 def _common(spec: dict) -> dict:
     spec["title"] = re.sub(r'[<>"#]', "", str(spec.get("title") or "")).strip()[:70]
     spec["thumb_text"] = str(spec.get("thumb_text") or spec["title"]).strip()[:30]
@@ -146,7 +162,7 @@ Return JSON:
         user += f"\n(Your last draft had {n} words; it MUST be {lo}-{hi}.)"
     spec.update(kind="short_story", seed=seed)
     yt = re.sub(r"\s+", " ", str(spec.get("yt_title") or "")).strip()[:70]
-    spec = _common(spec)
+    spec = add_subscribe(_common(spec))
     if yt:
         spec["yt_title"] = yt
     return spec
@@ -218,7 +234,7 @@ Return JSON:
             if not problems:
                 spec.update(kind="short_fact", wiki_title=art["title"], source_url=art["url"],
                             source_name=f"Wikipedia: {art['title']}")
-                return _common(spec)
+                return add_subscribe(_common(spec))
             print(f"   fact-check flagged {len(problems)} problem(s): {problems[:3]}")
             last_err = problems
             user += ("\n\nA fact-checker rejected your previous draft:\n- " + "\n- ".join(problems)

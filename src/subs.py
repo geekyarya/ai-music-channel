@@ -125,6 +125,16 @@ def _draw(active, W: int, H: int, vertical: bool):
         "Small": (int(base * 0.5), (215, 215, 215), 4, H - int(H * 0.04), "up"),
     }
     for text, style in active:
+        if style == "Subscribe":  # red YouTube-style SUBSCRIBE button + a bell, centred low in the frame
+            size = int(base * 0.95)
+            tw = text_width(d, text, size)
+            bw, bh = tw + size * 1.4, size * 1.7
+            x0, y0 = (W - bw) / 2, H * (0.80 if vertical else 0.70)
+            d.rounded_rectangle([x0 + 6, y0 + 8, x0 + bw + 6, y0 + bh + 8], radius=bh / 2, fill=(0, 0, 0, 140))
+            d.rounded_rectangle([x0, y0, x0 + bw, y0 + bh], radius=bh / 2, fill=(230, 30, 30, 255),
+                                outline=(255, 255, 255, 255), width=5)
+            draw_text(d, x0 + (bw - tw) / 2, y0 + (bh - size * 1.25) / 2, text, size, fill=(255, 255, 255))
+            continue
         size, fill, stroke, y, grow = spec[style]
         lines = _wrap(d, text, size, W - 120)[:3]
         lh = int(size * 1.45)

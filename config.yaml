@@ -22,7 +22,7 @@ schedule:
 short:
   min_seconds: 45
   max_seconds: 59               # Shorts/Reels must stay under a minute here
-  words: [118, 140]             # Hindi words per Short (realistic voice ≈ 2.4 words/s)
+  words: [110, 130]             # Hindi words per Short (realistic voice ≈ 2.4 words/s) + a spoken subscribe line
   width: 1080
   height: 1920
 

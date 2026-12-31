@@ -300,9 +300,11 @@ def make(spec: dict, cfg: dict, out: str, images_backends=None) -> dict:
     extras = [(0.0, 3.4 if vertical else 6.0, opening, "Title")]
     chapters = []
     if vertical:
-        end = "स्रोत — Wikipedia: " + spec["wiki_title"] if spec["kind"] == "short_fact" else \
-            "Follow करें • हर दिन नई डरावनी कहानी"
-        extras.append((max(0.0, total - 4.0), total, end, "Small"))
+        if spec["kind"] == "short_fact":
+            extras.append((max(0.0, total - 4.0), total, "स्रोत — Wikipedia: " + spec["wiki_title"], "Small"))
+        # subscribe ask: the spoken last line + a red SUBSCRIBE button for the last few seconds
+        cta_t = nar["times"][-1][0] if spec["beats"][-1].get("cta") else max(0.0, total - 4.0)
+        extras.append((max(0.0, cta_t - 0.2), total, "SUBSCRIBE करें", "Subscribe"))
     else:
         for k, i in enumerate(first):
             t = starts[i]
@@ -378,7 +380,7 @@ def main():
 
     print("✍️  writing…")
     if args.offline:
-        spec = json.loads(json.dumps(OFFLINE_SPEC))
+        spec = writer.add_subscribe(json.loads(json.dumps(OFFLINE_SPEC)))
     elif args.kind == "short":
         st = pick_short_type(history) if args.short_type == "auto" else args.short_type
         spec = writer.fact_short(cfg, history) if st == "fact" else writer.story_short(cfg, history, lore=st == "lore")

@@ -60,7 +60,7 @@ def mood_of(beats: list[dict], i: int) -> str:
     if m in MOOD:
         return m
     t = beats[i]["text"]
-    if i == len(beats) - 1:
+    if i == len(beats) - 1 or (i == len(beats) - 2 and beats[-1].get("cta")):
         return "reveal"
     if i == 0 or t.rstrip().endswith("?"):
         return "curious"
