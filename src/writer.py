@@ -23,13 +23,13 @@ characters exactly as in "characters"), the place, the light, the camera angle. 
 silhouettes, empty places and faces in fear — never gore, never corpses, never text or signs."""
 
 CRAFT = """Channel voice (follow closely): the narrator IS the main character and speaks in first person. Open
-with his name and one chilling line, e.g. "मेरा नाम ___ है। या शायद था।", then "आज मैं आपको पूरी कहानी शुरू से
-सुनाऊँगा।". Ordinary Indian family or village life (दादी, मम्मी, नानी का घर, गाँव, रसोई, कुआँ, पीपल, पुरानी हवेली,
-रात की ट्रेन) built around ONE old house/village rule ("जवाब मत देना", "पाँचवीं रोटी को हाथ मत लगाना", "गिनती मत करना")
+with his own (varied, original) name and one chilling line of your own about what the story cost him — never
+reuse a stock opening, invent a fresh one every time. Ordinary Indian family or village life (दादी, मम्मी, नानी का घर, गाँव, रसोई, कुआँ, पीपल, पुरानी हवेली,
+रात की ट्रेन) built around ONE old house/village rule (for example a rule about answering a call at night, counting something, a lamp, a well — invent your own)
 that someone breaks. Very short spoken sentences of 3-10 words. Exact times ("रात ठीक 2:40 पर"), small physical
 details the listener can feel (बर्फ जैसी ठंडी रोटी, छोटे-छोटे दाँतों के निशान), sound words written out ("टन टन टन",
-"ठक", "खट खट"). Plant a clue early and tell the listener to remember it ("याद रखना ये लाइन… आखिर में इसका मतलब
-समझ आएगा"), then pay it off. After each big reveal add one plain recap line starting "सीधी बात…". The horror comes
+"ठक", "खट खट"). Plant a clue early and tell the listener (in your own words) to remember it, then pay it off at
+the end. After a big reveal, add one plain one-line recap of what it really means. The horror comes
 from family secrets, hunger, guilt, broken promises and old debts — never gore. End on a final twist and one
 question for the viewer. All characters, places and twists must be your own original creation."""
 
