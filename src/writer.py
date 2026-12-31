@@ -22,14 +22,16 @@ Pictures ("visual"): ENGLISH prompt for ONE still frame, max 40 words: who/what 
 characters exactly as in "characters"), the place, the light, the camera angle. Show dread with shadows, fog,
 silhouettes, empty places and faces in fear — never gore, never corpses, never text or signs."""
 
-CRAFT = """Storytelling (the way the biggest Hindi horror and mystery YouTubers tell it): the narrator is a person
-telling a friend late at night what happened, close and personal — "ये बात मुझे मेरे एक दोस्त ने बताई थी...",
-"अब आप सोच रहे होंगे...", "लेकिन रुकिए, कहानी यहीं खत्म नहीं होती", "और यहीं से सब कुछ बदल गया". Open with the
-most chilling moment or an unsettling question in the very first sentence, then the question the whole story
-answers. Use concrete details the listener can picture (a time, a place, a sound, a smell, the cold). In long
-stories end every chapter on a mini-cliffhanger that pulls into the next one, and re-hook once in the middle
-("और जो सबसे डरावनी बात है, वो मैं आपको आगे बताऊँगा"). End on the twist, then one line that invites comments.
-All wording must be your own."""
+CRAFT = """Channel voice (follow closely): the narrator IS the main character and speaks in first person. Open
+with his name and one chilling line, e.g. "मेरा नाम ___ है। या शायद था।", then "आज मैं आपको पूरी कहानी शुरू से
+सुनाऊँगा।". Ordinary Indian family or village life (दादी, मम्मी, नानी का घर, गाँव, रसोई, कुआँ, पीपल, पुरानी हवेली,
+रात की ट्रेन) built around ONE old house/village rule ("जवाब मत देना", "पाँचवीं रोटी को हाथ मत लगाना", "गिनती मत करना")
+that someone breaks. Very short spoken sentences of 3-10 words. Exact times ("रात ठीक 2:40 पर"), small physical
+details the listener can feel (बर्फ जैसी ठंडी रोटी, छोटे-छोटे दाँतों के निशान), sound words written out ("टन टन टन",
+"ठक", "खट खट"). Plant a clue early and tell the listener to remember it ("याद रखना ये लाइन… आखिर में इसका मतलब
+समझ आएगा"), then pay it off. After each big reveal add one plain recap line starting "सीधी बात…". The horror comes
+from family secrets, hunger, guilt, broken promises and old debts — never gore. End on a final twist and one
+question for the viewer. All characters, places and twists must be your own original creation."""
 
 SYSTEM_STORY = ("You are the head writer of a hit Hindi horror storytelling channel. You write ORIGINAL stories "
                 "with a strong hook in the first line, rising dread, sensory details (sounds, smells, cold), and a "
@@ -117,19 +119,24 @@ JSON_SHORT = """{
 }"""
 
 
-def story_short(cfg: dict, history: list[dict]) -> dict:
+def story_short(cfg: dict, history: list[dict], lore: bool = False) -> dict:
+    """lore=True → a folk-belief explainer Short ("Chudail ke pair ulte kyun hote hain?") with a micro story."""
     lo, hi = cfg["short"]["words"]
     used = _recent(history, ("short_story", "long"))
     seeds = [s for s in STORY_SEEDS if s not in " ".join(h.get("seed", "") for h in history[-40:])] or STORY_SEEDS
     seed = random.choice(seeds)
-    user = f"""Write ONE original Hindi horror micro-story for a 50-second YouTube Short / Instagram Reel.
-Inspiration (use loosely): {seed}
+    what = (f"""Write ONE 50-second Hindi folk-belief Short for YouTube Shorts / Instagram Reels about this being or
+rule from Indian folk belief: {random.choice(LORE)}. Answer one burning question about it (why/what/how) as BELIEF
+("मान्यता है…"), then a tiny first-person story that shows it, ending on a chill.""" if lore else
+            f"""Write ONE original Hindi horror micro-story for a 50-second YouTube Short / Instagram Reel, built
+around one old rule someone breaks. Inspiration (use loosely): {seed}""")
+    user = f"""{what}
 Do NOT repeat these earlier stories: {"; ".join(used[-40:]) or "none"}
 Total narration {lo}-{hi} Hindi words in 8-10 beats. Beat 1 is a gripping hook (a question or a shocking line).
 The last beat is a chilling twist that makes people comment.
 {DELIVERY}
 Return JSON:
-{JSON_SHORT}"""
+{JSON_SHORT.replace('"description"', '"yt_title": "Hinglish (Latin letters) title with one emoji, max 60 characters, e.g. Jawab Mat Dena 😱 Nanihaal Ka Niyam",\n  "description"')}"""
     for attempt in range(3):
         spec = chat_json(cfg["llm"]["providers"], SYSTEM_STORY, user, temperature=1.0)
         spec["beats"] = _clean_beats(spec.get("beats"), 5)
@@ -138,7 +145,11 @@ Return JSON:
             break
         user += f"\n(Your last draft had {n} words; it MUST be {lo}-{hi}.)"
     spec.update(kind="short_story", seed=seed)
-    return _common(spec)
+    yt = re.sub(r"\s+", " ", str(spec.get("yt_title") or "")).strip()[:70]
+    spec = _common(spec)
+    if yt:
+        spec["yt_title"] = yt
+    return spec
 
 
 def _check(cfg: dict, script: str, source: str) -> list[str]:
@@ -309,6 +320,18 @@ def long_story(cfg: dict, history: list[dict], series: dict | None = None, fmt: 
         context = f'This is part {part} of {parts} of the series "{series["series_title"]}".'
         if part > 1:
             context += " Chapter 1 opens with a short, gripping recap of what happened so far (2-3 beats)."
+    if fmt.get("hinglish"):
+        extra += (',\n  "yt_title": "YouTube title in Hinglish (Hindi words in LATIN letters), max 70 characters, built '
+                  'around the rule, e.g. \'Panchvi Roti Mat Khana: Dadi Ka Purana Niyam\' or \'Raat 2:10 Baje Train '
+                  'Mein Ginti Mat Karna\'"'
+                  ',\n  "yt_description": "2-3 sentences in Hinglish (Latin letters): a hook question and what the '
+                  'listener will find out, no spoilers"'
+                  ',\n  "thumb_words": "2-3 Hinglish words in CAPITALS (Latin letters) for the thumbnail, e.g. 5VI ROTI? '
+                  'or KOI PEECHHE HAI..."'
+                  ',\n  "thumb_side": "optional 2-4 Hinglish words in CAPITALS for the top-right corner, e.g. RAAT 2:40 '
+                  'BAJE or FULL STORY (empty string if not needed)"'
+                  ',\n  "thumb_scene": "English: ONE striking thumbnail picture: the frightened main character (name, '
+                  'look) on one side and the entity or the cursed object clearly visible on the other (max 40 words)"')
     if named:
         extra += (',\n  "thumb_words": "2-4 English words in CAPITALS for the thumbnail (the scariest idea of this '
                   'part, e.g. IT CAME BACK)"'
@@ -327,7 +350,7 @@ Return JSON:
     outline = _common(outline)
     scenes = _write_scenes(cfg, outline, SYSTEM_STORY, context, fmt)
     beats = [dict(b, scene=k) for k, s in enumerate(scenes) for b in s["beats"]]
-    spec = {**outline, "kind": "long", "format": "series" if named else "story", "seed": seed,
+    spec = {**outline, "kind": "long", "format": fmt.get("name") or ("series" if named else "story"), "seed": seed,
             "thumb_scene": str(outline.get("thumb_scene") or "")[:300],
             "scenes": [s["title"] for s in scenes], "beats": beats}
     if series is not None:
@@ -352,7 +375,82 @@ Return JSON:
             spec["thumb_words"] = re.sub(r"[^A-Za-z0-9 !?'@]", "", str(outline.get("thumb_words") or "")).upper()[:28]
         else:
             spec["title"] = f"{sr['series_title']} | भाग {sr['part']}"
+    if fmt.get("hinglish"):
+        _hinglish_meta(spec, outline)
     print(f"   long story: {len(beats)} beats, {_words(beats)} words")
+    return spec
+
+
+def _latin(x, n: int) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^\x20-\x7E]", "", str(x or ""))).strip()[:n]
+
+
+def _hinglish_meta(spec: dict, src: dict) -> None:
+    """Hinglish (Latin-letter) YouTube title/description + thumbnail words, like the channel we follow."""
+    t = _latin(src.get("yt_title"), 90).strip(" |:-")
+    if t:
+        spec["title"] = t
+    if src.get("yt_description"):
+        spec["description"] = str(src["yt_description"]).strip()
+    spec["thumb_words"] = _latin(src.get("thumb_words"), 24).upper()
+    spec["thumb_side"] = _latin(src.get("thumb_side"), 22).upper()
+    spec["thumb_scene"] = str(src.get("thumb_scene") or spec.get("thumb_scene") or "")[:300]
+    spec["thumb_style"] = "rkk"
+
+
+# ─── "4 Forms" folklore explainer episodes: 4 levels, each a belief + a short first-person story ─────────
+LORE = ["bhoot", "pret", "pishach", "chudail", "daayan", "mohini", "yakshini", "jinn", "brahmarakshas", "vetal",
+        "munjya", "shakchunni", "nishi", "kichkandi", "chetki", "dakini", "kalpurush", "jalpari (Indian folk)",
+        "bhoot-bangla spirits", "aleya (marsh lights)", "petni", "skandakata", "mamdo", "gayal", "jokhini"]
+
+
+def levels_episode(cfg: dict, history: list[dict]) -> dict:
+    fmt = cfg["formats"]["levels"]
+    used = [h.get("topic", "") for h in history if h.get("format") == "levels"][-20:]
+    per = int(fmt.get("story_beats", 8))
+    wlo, whi = fmt.get("beat_words", [38, 46])
+    plan = chat_json(cfg["llm"]["providers"], SYSTEM_STORY, f"""Plan one 9-11 minute Hindi "4 levels" folklore
+episode: four related beings, places or curses from Indian (or Indian-subcontinent) folk belief, ordered from
+level 1 (least dangerous) to level 4 (most dangerous), with ONE clear rule that separates them (e.g. what they are
+bound to, how they hunt, how you can escape). Folk beliefs, not facts: say "मान्यता है", "कहा जाता है".
+Candidates: {", ".join(LORE)}. Do not repeat these earlier episodes: {"; ".join(used) or "none"}
+Return JSON: {{"topic": "English one-line summary", "yt_title": "English YouTube title, max 90 characters, like
+'4 Shadows of the Night: The Real Difference Between Ghosts, Spirits, Vampires and Jinns' (your own wording)",
+"yt_description": "4-6 lines in Hinglish (Latin letters): a hook, then 'Level 1: NAME — ...' for each level, then
+'Which level scared you most? Comment 1, 2, 3 or 4.'", "thumb_words": "2-3 CAPITAL words, e.g. BHOOT VS JINN",
+"thumb_scene": "English: one striking picture of two of the beings facing each other in a dark Indian night (max
+40 words)", "rule": "English: the one rule that separates the 4 levels", "characters": [{{"name": "English name",
+"look": "English look, max 20 words"}}], "levels": [{{"name": "Hindi name in Devanagari", "latin": "LATIN NAME",
+"idea": "English: the belief, and the original mini-story told in first person (2 sentences)"}}], "tags": ["10
+search tags"]}}""", temperature=1.0, max_tokens=3000)
+    levels = [x for x in plan.get("levels", []) if isinstance(x, dict) and x.get("name")][:4]
+    if len(levels) < 4:
+        raise ValueError("levels plan has fewer than 4 levels")
+    scenes, beats = [], []
+    for k, lv in enumerate(levels):
+        first, last = k == 0, k == 3
+        res = chat_json(cfg["llm"]["providers"], SYSTEM_STORY, f"""Episode: "{plan.get('yt_title', '')}". Rule that
+separates the levels: {plan.get('rule', '')}. Levels: {"; ".join(f"{i + 1}. {x['name']}" for i, x in enumerate(levels))}
+Characters: {"; ".join(f"{c.get('name')}: {c.get('look', '')}" for c in plan.get("characters", []) if isinstance(c, dict))}
+Write LEVEL {k + 1}: {lv['name']} — {lv.get('idea', '')}
+{"Begin with 2 beats of channel intro: a hook question about all four, and 'हर लेवल पिछले से ज़्यादा खतरनाक है… आखिर तक देखना।'" if first else ""}
+Then {"" if first else "begin with 'लेवल " + str(k + 1) + "…' and "}2 beats explaining the belief (framed as belief), then
+{per} beats of a short, original first-person story that shows it (a rule, an exact time, a sound, a twist).
+{"End with 2 beats: which level scared you most — comment the level number — and that the next episode is coming." if last else "End on a line that pulls into the next, more dangerous level."}
+Every beat's "text" is {wlo}-{whi} Hindi words.
+{DELIVERY}
+Return JSON: {{"title": "short Hindi chapter title", "beats": [{{"text": "...", "mood": "...", "visual": "..."}}]}}""",
+                         temperature=0.9, max_tokens=7000)
+        bs = _clean_beats((res if isinstance(res, dict) else {}).get("beats"), per)
+        scenes.append(f"Level {k + 1}: " + str(lv.get("latin") or lv["name"]).title())
+        beats += [dict(b, scene=k) for b in bs]
+    spec = _common({"title": plan.get("yt_title", ""), "topic": plan.get("topic", ""), "tags": plan.get("tags", []),
+                    "description": plan.get("yt_description", ""), "ambience": "night",
+                    "characters": plan.get("characters", [])})
+    spec.update(kind="long", format="levels", beats=beats, scenes=scenes, seed=plan.get("rule", ""))
+    _hinglish_meta(spec, plan)
+    spec["title"] = _latin(plan.get("yt_title"), 100) or spec["title"]
+    print(f"   levels episode: {len(beats)} beats, {_words(beats)} words")
     return spec
 
 

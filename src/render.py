@@ -265,3 +265,65 @@ def thumbnail_doc(img, words: str, label: str, out: str, big: str = "", W: int =
         subs.draw_text(d, lx + 22, 36, label, 38, fill=(255, 255, 255))
     im.save(out, quality=93)
     return out
+
+
+ANTON = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "fonts",
+                     "Anton-Regular.ttf")
+
+
+def thumbnail_rkk(img, words: str, side: str, out: str, W: int = 1280, H: int = 720) -> str:
+    """Cover in the style of the animated Hindi horror channel we follow: a full illustrated scene (frightened
+    character + the entity), 2-3 big Hinglish words in cream condensed capitals at the top-left (red when the
+    words trail off with "..."), optional small words top-right (e.g. RAAT 2:40 BAJE). Text avoids the face."""
+    from PIL import ImageFont
+    cands = img if isinstance(img, list) else [img]
+    im = _cover(Image.open(pick_thumb(cands, W, H)).convert("RGB"), W, H)
+    face = _face_box(im)
+    im = ImageEnhance.Contrast(ImageEnhance.Color(im).enhance(1.15)).enhance(1.08)
+    top = Image.new("L", (W, H), 0)  # soft dark band at the top so the words always read
+    ImageDraw.Draw(top).rectangle([0, 0, W, int(H * 0.30)], fill=150)
+    im = Image.composite(Image.new("RGB", (W, H), (5, 8, 18)), im, top.filter(ImageFilter.GaussianBlur(60)))
+    cream, red = (245, 230, 198), (232, 40, 36)
+    words, side = (words or "").upper().strip(), (side or "").upper().strip()
+    # main words go on the side away from a face near the top
+    left = not (face and face[0] + face[2] / 2 < W * 0.45 and face[1] < H * 0.45)
+
+    def fit(text, maxw, size):
+        while size > 40:
+            f = ImageFont.truetype(ANTON, size)
+            if ImageDraw.Draw(im).textlength(text, font=f) <= maxw:
+                return f
+            size -= 4
+        return ImageFont.truetype(ANTON, 40)
+
+    def put(text, f, x, y, fill):
+        sh = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(sh).text((x + 5, y + 7), text, font=f, fill=230)
+        im.paste((0, 0, 0), (0, 0), sh.filter(ImageFilter.GaussianBlur(7)))
+        ImageDraw.Draw(im).text((x, y), text, font=f, fill=fill, stroke_width=3, stroke_fill=(10, 10, 14))
+
+    d = ImageDraw.Draw(im)
+    main_w = W * (0.55 if side else 0.9)
+    lines = [words]
+    if words and ImageDraw.Draw(im).textlength(words, font=ImageFont.truetype(ANTON, 118)) > main_w and " " in words:
+        ws = words.split()
+        lines = [" ".join(ws[: (len(ws) + 1) // 2]), " ".join(ws[(len(ws) + 1) // 2:])]
+    col = red if words.endswith("...") or words.endswith("…") else cream
+    y = 26
+    for ln in [x for x in lines if x]:
+        f = fit(ln, main_w, 132)
+        tw = d.textlength(ln, font=f)
+        put(ln, f, 36 if left else W - 36 - tw, y, col)
+        y += int(f.size * 1.08)
+    if side:
+        sl = side.split()
+        rows = [side] if len(side) <= 12 or len(sl) < 2 else [" ".join(sl[: (len(sl) + 1) // 2]),
+                                                               " ".join(sl[(len(sl) + 1) // 2:])]
+        y = 34
+        for r in rows:
+            f = fit(r, W * 0.32, 74)
+            tw = d.textlength(r, font=f)
+            put(r, f, W - 36 - tw if left else 36, y, cream)
+            y += int(f.size * 1.05)
+    im.save(out, quality=93)
+    return out

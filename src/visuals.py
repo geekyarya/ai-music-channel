@@ -38,8 +38,9 @@ def _fit(src: str, dst: str, size: tuple[int, int]) -> str:
     return dst
 
 
-THUMB_STYLE = ("cinematic horror movie poster still, dramatic high contrast, strong rim light and a bright key light "
-               "on the face, vivid teal and orange colour grade, sharp focus, ultra detailed, 35mm, no text")
+THUMB_STYLE = ("2D digital illustration, animated horror cartoon style, bold clean outlines, expressive frightened "
+               "face clearly lit, dramatic contrast, deep blue night with warm lamp glow, vivid colours, sharp, highly "
+               "detailed, thumbnail composition, no text")
 
 
 def thumb_prompts(spec: dict, n: int = 2) -> list[dict]:

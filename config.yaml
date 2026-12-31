@@ -9,18 +9,20 @@ channel:
 
 # What gets made, and when (the cron lines in .github/workflows/horror.yml must match these slots).
 schedule:
-  short_slots_utc: []            # Shorts are OFF (long formats only). To bring them back: [[11, 37], [15, 37]]
+  short_slots_utc: [[11, 37], [15, 37]]   # 2 Shorts + Reels a day (story / folk-belief)
   long_slot_utc: [9, 7]
   long_days: [0, 1, 2, 3, 4, 5, 6]
   # what each day's long video is (Monday=0): Eiko-style horror series parts and Sleep Specials
-  long_plan: {0: series, 1: sleep, 2: series, 3: sleep, 4: series, 5: sleep, 6: series}
+  # kahani = first-person "rule" horror story (13-20 min); levels = "4 Forms/Levels" folklore explainer (9-11 min)
+  # (series / sleep / story formats still work with --format)
+  long_plan: {0: kahani, 1: levels, 2: kahani, 3: kahani, 4: levels, 5: kahani, 6: kahani}
   series_day: 4                 # (old weekly series, used only by --format story)
   series_parts: 3
 
 short:
   min_seconds: 45
   max_seconds: 59               # Shorts/Reels must stay under a minute here
-  words: [135, 160]             # Hindi words per Short (1.2× horror delivery ≈ 3.1 words/s)
+  words: [118, 140]             # Hindi words per Short (realistic voice ≈ 2.4 words/s)
   width: 1080
   height: 1920
 
@@ -34,6 +36,23 @@ long:
 
 # Free Microsoft Edge neural voices (no key). Slow and low for an eerie delivery.
 formats:
+  # Main format, in the style of the channel we follow: first-person narrator (the main character), one old
+  # family/village rule that gets broken, exact times, sound words, planted clue + payoff, Hinglish title.
+  kahani:
+    name: kahani
+    hinglish: true
+    min_minutes: 12
+    max_minutes: 21
+    scenes: 12
+    beats_per_scene: 4
+    beat_words: [40, 50]
+    chapters_per_call: 2
+  # "4 Forms / 4 Levels" folklore explainer: intro, 4 levels (belief + short first-person story), comment CTA
+  levels:
+    min_minutes: 8
+    max_minutes: 13
+    story_beats: 7
+    beat_words: [36, 44]
   # Eiko-style horror series: one original named entity, 3 parts of ~22 min, English title
   # "NAME Part 2 - Hindi Horror Story | Hook". Realistic voice ≈ 2.7 Hindi words/s.
   series:
@@ -84,11 +103,13 @@ images:
   voice_dataset: "indic-parler-tts-ngr"   # private Kaggle copy of the narrator model (voice-model-to-kaggle.yml)
   steps: 28
   hf_spaces: ["black-forest-labs/FLUX.1-schnell"]
+  # 2D illustrated horror (like animated Hindi horror channels): painterly cartoon look, night-blue palette
   style: >-
-    dark cinematic horror film still, Indian setting, low-key moody lighting, deep shadows, thin fog,
-    desaturated teal and amber tones, 35mm film grain, realistic, highly detailed, no text
+    2D digital illustration, animated horror cartoon style, clean bold outlines, soft cel shading, expressive
+    characters, Indian setting, moonlit night, deep blue and teal palette with warm lamp light, eerie mood, cinematic
+    composition, highly detailed, no text
   negative: >-
-    text, letters, watermark, logo, signature, gore, blood, wounds, corpse, dead body, bright colors,
+    photo, photorealistic, 3d render, text, letters, watermark, logo, signature, gore, blood, wounds, corpse, dead body, bright colors,
     cartoon, anime, deformed, extra limbs, extra fingers, bad hands, low quality, blurry, split screen, collage
 
 # faster-whisper (CPU) times the Devanagari subtitles word by word.

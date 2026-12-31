@@ -96,8 +96,9 @@ def should_skip(history: list[dict], cfg: dict, kind: str) -> str | None:
 
 
 def pick_short_type(history: list[dict]) -> str:
-    last = next((h["kind"] for h in reversed(history) if h.get("kind") in SHORT_KINDS), "short_fact")
-    return "story" if last == "short_fact" else "fact"
+    """Alternate rule-story Shorts and folk-belief ("lore") Shorts."""
+    last = next((h for h in reversed(history) if h.get("kind") in SHORT_KINDS), {})
+    return "story" if last.get("short_type") == "lore" else "lore"
 
 
 def narrator(cfg: dict, seed: int) -> dict:
@@ -125,7 +126,7 @@ def metadata(spec: dict, cfg: dict, chapters: list[tuple[float, str]] | None = N
     if spec["kind"].startswith("short"):
         series = "#सच" if spec["kind"] == "short_fact" else "#डरावनीकहानी"
         ht = _hashtags(spec, cfg, [series, "#shorts"])
-        title = f"{spec['title']} #shorts"
+        title = f"{spec.get('yt_title') or spec['title']} #shorts"
         desc = "\n\n".join(filter(None, [spec["description"], src, eng, fiction, ai, " ".join(ht)]))
         caption = "\n\n".join(filter(None, [
             f"{spec['title']} 👻", spec["description"], src.replace("📚 ", "") if src else "", eng,
@@ -147,6 +148,21 @@ def metadata(spec: dict, cfg: dict, chapters: list[tuple[float, str]] | None = N
                                           " ".join(ht)]))
         return {"title": spec["title"][:100], "description": desc, "tags": list(dict.fromkeys(tags))[:30],
                 "caption": _reel_caption(spec, cfg, ["#sleepstory", "#mystery", "#rahasya"])}
+    if spec.get("thumb_style") == "rkk":
+        ht = _hashtags(spec, cfg, ["#HindiHorrorStory", "#BhootKiKahani", "#RaatKiKahani"])
+        best = ("🎧 BEST EXPERIENCE\n• Raat ko dekho, light band karke\n• Headphones zaroor lagao — har awaaz ka matlab "
+                "hai\n• Akele dekhoge toh zyada maza aayega (ya zyada darr lagega 😅)")
+        ask = ("Kaunsa level sabse darawna laga? Comment mein level number likho: 1, 2, 3 ya 4 👇"
+               if spec.get("format") == "levels" else "Aap hote toh kya karte? Comment mein zaroor batao 👇")
+        sub = "Aisi aur kahaniyon ke liye channel Subscribe karo aur 🔔 dabao."
+        note = ("⚠️ Yeh kahani poori tarah kalpanik (fictional) hai. Lok-kathaon aur manyataon se prerit — "
+                "inhe sach na maanein.")
+        desc = "\n\n".join(filter(None, [spec["description"], best, ch.replace("⏱️ अध्याय", "⏱️ Chapters"), ask,
+                                          sub, note, ai, " ".join(ht)]))
+        tags += ["hindi horror story", "horror kahani", "bhoot ki kahani", "darawni kahani", "raat ki kahani",
+                 "hindi horror animation", "horror story in hindi"]
+        return {"title": spec["title"][:100], "description": desc, "tags": list(dict.fromkeys(tags))[:30],
+                "caption": _reel_caption(spec, cfg, ["#horrorkahani"])}
     ht = _hashtags(spec, cfg, ["#HindiHorrorStory", "#BhootKiKahani"])
     s = spec.get("series")
     if s:
@@ -314,7 +330,12 @@ def make(spec: dict, cfg: dict, out: str, images_backends=None) -> dict:
                           crf=19 if vertical else (21 if big else 20), fps=24 if big else render.FPS, fast=big,
                           calm=sleep)
     thumb_img = vis["paths"][min(len(vis["paths"]) - 1, len(vis["paths"]) // 3 if not vertical else 0)]
-    if spec.get("thumb_words") or spec.get("thumb_label"):
+    if spec.get("thumb_style") == "rkk":
+        cands = list((pre or {}).get("thumbs") or []) + [vis["paths"][i] for i in
+                                                         range(0, len(vis["paths"]), max(1, len(vis["paths"]) // 6))]
+        thumb = render.thumbnail_rkk(cands or [thumb_img], spec.get("thumb_words", ""), spec.get("thumb_side", ""),
+                                     os.path.join(out, "thumbnail.jpg"))
+    elif spec.get("thumb_words") or spec.get("thumb_label"):
         cands = list((pre or {}).get("thumbs") or []) + [vis["paths"][i] for i in
                                                          range(0, len(vis["paths"]), max(1, len(vis["paths"]) // 6))]
         thumb = render.thumbnail_doc(cands or [thumb_img], spec.get("thumb_words", ""), spec.get("thumb_label", ""),
@@ -333,9 +354,9 @@ def main():
     ap.add_argument("--meta-only", action="store_true",
                     help="with --publish: post only to Instagram/Facebook (it is already on YouTube)")
     ap.add_argument("--trim-right", type=int, default=0, help="with --publish: crop N px off the right edge")
-    ap.add_argument("--short-type", choices=["auto", "story", "fact"], default="auto")
+    ap.add_argument("--short-type", choices=["auto", "story", "lore", "fact"], default="auto")
     ap.add_argument("--series", choices=["auto", "yes", "no"], default="auto")
-    ap.add_argument("--format", choices=["auto", "series", "sleep", "story"], default="auto",
+    ap.add_argument("--format", choices=["auto", "kahani", "levels", "series", "sleep", "story"], default="auto",
                     help="long video format (auto = config schedule.long_plan for today)")
     ap.add_argument("--no-upload", action="store_true")
     ap.add_argument("--offline", action="store_true", help="built-in sample script, no LLM")
@@ -360,14 +381,19 @@ def main():
         spec = json.loads(json.dumps(OFFLINE_SPEC))
     elif args.kind == "short":
         st = pick_short_type(history) if args.short_type == "auto" else args.short_type
-        spec = writer.story_short(cfg, history) if st == "story" else writer.fact_short(cfg, history)
+        spec = writer.fact_short(cfg, history) if st == "fact" else writer.story_short(cfg, history, lore=st == "lore")
+        spec["short_type"] = st
     else:
         sc = cfg["schedule"]
         fmt = args.format
         if fmt == "auto":
             fmt = str((sc.get("long_plan") or {}).get(dt.datetime.now(dt.timezone.utc).weekday(), "story"))
         print(f"   format: {fmt}")
-        if fmt == "sleep":
+        if fmt == "kahani":
+            spec = writer.long_story(cfg, history, None, cfg["formats"]["kahani"])
+        elif fmt == "levels":
+            spec = writer.levels_episode(cfg, history)
+        elif fmt == "sleep":
             spec = writer.sleep_special(cfg, history)
         elif fmt == "series":
             f = cfg["formats"]["series"]
@@ -435,7 +461,7 @@ def publish(args, cfg, history, spec, meta, video, thumb, total, images, out):
              "kind": spec["kind"], "title": spec["title"], "topic": spec["topic"], "seed": spec.get("seed", ""),
              "seconds": round(total), "images": images, "video_id": video_id,
              "instagram": ig, "facebook": fb}
-    for k in ("wiki_title", "source_url", "format", "theme", "wiki_titles"):
+    for k in ("wiki_title", "source_url", "format", "theme", "wiki_titles", "short_type"):
         if spec.get(k):
             entry[k] = spec[k]
     if spec.get("series"):

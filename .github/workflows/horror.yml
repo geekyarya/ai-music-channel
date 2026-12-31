@@ -14,14 +14,14 @@ on:
         options: ["short", "long"]
         default: "short"
       short_type:
-        description: "Short: story or fact (auto = alternate)"
+        description: "Short: story / lore (folk belief) / fact (auto = alternate story and lore)"
         type: choice
-        options: ["auto", "story", "fact"]
+        options: ["auto", "story", "lore", "fact"]
         default: "auto"
       format:
-        description: "Long: series (Eiko-style horror series part) / sleep (Sleep Special) / story / auto (today's plan)"
+        description: "Long: kahani (rule story) / levels (4-levels folklore) / series / sleep / story / auto (today's plan)"
         type: choice
-        options: ["auto", "series", "sleep", "story"]
+        options: ["auto", "kahani", "levels", "series", "sleep", "story"]
         default: "auto"
       series:
         description: "Long story format only: weekly series part? (auto = only on Fridays)"
