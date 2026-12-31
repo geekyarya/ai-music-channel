@@ -2,7 +2,7 @@ name: Hindi horror (Shorts + long videos)
 
 on:
   schedule:
-    - cron: "37 15 * * *"      # one Short/Reel a day, ~21:07 IST start (story and fact alternate)
+    # Shorts are off: YouTube gets long videos only (owner's decision, 2026-12-31)
     - cron: "7 9 * * 3,5"      # long video Wed/Fri 14:37 IST start (Friday = weekly series part)
   workflow_dispatch:
     inputs:

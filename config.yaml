@@ -9,7 +9,7 @@ channel:
 # What gets made, and when (the cron lines in .github/workflows/horror.yml must match these slots).
 schedule:
   # ONE Short/Reel a day (quality over volume: YPP "inauthentic/mass-produced" risk); alternates "story"/"fact".
-  short_slots_utc: [[15, 37]]
+  short_slots_utc: []           # Shorts OFF — YouTube gets long videos only
   # Long videos: Wed, Fri. Friday is the weekly multi-part series (Part 1 → 2 → 3, one part per week).
   long_slot_utc: [9, 7]
   long_days: [2, 4]             # Monday=0
