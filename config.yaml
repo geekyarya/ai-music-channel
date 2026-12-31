@@ -33,8 +33,16 @@ long:
   height: 1080
 
 # Free Microsoft Edge neural voices (no key). Slow and low for an eerie delivery.
+# Narrator. engine "parler" = realistic Indic Parler-TTS voice (ai4bharat, same narrator as Daily Curio; runs on
+# the runner CPU, needs the HF_TOKEN secret). Each line gets a mood direction (curious/calm/tense/fast/whisper/
+# reveal). Anything else, or any failure → the Edge voices below (automatic backup).
+narrator:
+  engine: "parler"
+  speaker: "Aman"
+  batch: 6
+
 voices:
-  # horror storyteller: 1.2× (+20%), a little deeper; src/voice.py adds a low undertone and a cold-room echo
+  # backup voices (Edge) — horror storyteller: 1.2× (+20%), a little deeper; src/voice.py adds a low undertone and a cold-room echo
   male:   { voice: "hi-IN-MadhurNeural", rate: "+20%", pitch: "-8Hz" }
   female: { voice: "hi-IN-SwaraNeural",  rate: "+20%", pitch: "-5Hz" }
   narrator_weights: { male: 65, female: 35 }

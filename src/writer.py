@@ -22,14 +22,26 @@ Pictures ("visual"): ENGLISH prompt for ONE still frame, max 40 words: who/what 
 characters exactly as in "characters"), the place, the light, the camera angle. Show dread with shadows, fog,
 silhouettes, empty places and faces in fear — never gore, never corpses, never text or signs."""
 
+CRAFT = """Storytelling (the way the biggest Hindi horror and mystery YouTubers tell it): the narrator is a person
+telling a friend late at night what happened, close and personal — "ये बात मुझे मेरे एक दोस्त ने बताई थी...",
+"अब आप सोच रहे होंगे...", "लेकिन रुकिए, कहानी यहीं खत्म नहीं होती", "और यहीं से सब कुछ बदल गया". Open with the
+most chilling moment or an unsettling question in the very first sentence, then the question the whole story
+answers. Use concrete details the listener can picture (a time, a place, a sound, a smell, the cold). In long
+stories end every chapter on a mini-cliffhanger that pulls into the next one, and re-hook once in the middle
+("और जो सबसे डरावनी बात है, वो मैं आपको आगे बताऊँगा"). End on the twist, then one line that invites comments.
+All wording must be your own."""
+
 SYSTEM_STORY = ("You are the head writer of a hit Hindi horror storytelling channel. You write ORIGINAL stories "
                 "with a strong hook in the first line, rising dread, sensory details (sounds, smells, cold), and a "
-                "chilling twist at the end. Reply with JSON only.\n" + RULES)
+                "chilling twist at the end. Reply with JSON only.\n" + RULES + "\n" + CRAFT)
 
 SYSTEM_FACT = ("You write a Hindi channel's 'सच' series: real haunted places, unsolved mysteries, creepy science "
                "and dark history, told like a campfire story but 100% factually accurate. You ONLY use facts "
                "that are stated in the SOURCE text you are given; legends and ghost stories must be framed as "
-               "legends ('कहा जाता है', 'लोगों का मानना है'), never as proven. Reply with JSON only.\n" + RULES)
+               "legends ('कहा जाता है', 'लोगों का मानना है'), never as proven. Tell it as a curious investigator who "
+               "went down a rabbit hole and is telling a friend what he found: what the legend says, then what is "
+               "actually recorded, saying clearly what is proven and what is still unknown. Reply with JSON only.\n"
+               + RULES)
 
 SYSTEM_CHECK = ("You are a strict fact-checker for a Hindi documentary channel. Compare a Hindi script with its "
                 "SOURCE text. Reply with JSON only.")

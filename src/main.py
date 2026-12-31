@@ -156,7 +156,7 @@ def make(spec: dict, cfg: dict, out: str, images_backends=None) -> dict:
 
     v = narrator(cfg, seed)
     print(f"🎙️  narrating {len(spec['beats'])} beats ({v['who']} voice {v['voice']})…")
-    nar = voice.narrate(spec["beats"], v, tmp)
+    nar = voice.narrate(spec["beats"], v, tmp, engine=cfg.get("narrator"))
     lo, hi = (c["min_seconds"], c["max_seconds"]) if vertical else (c["min_minutes"] * 60, c["max_minutes"] * 60)
     tempo = 1.0
     if nar["total"] > hi:
@@ -173,7 +173,8 @@ def make(spec: dict, cfg: dict, out: str, images_backends=None) -> dict:
     scene_starts = [starts[i] for i in first]
     booms = [nar["times"][-1][0]] if vertical else scene_starts[1:] + [nar["times"][-1][0]]
     amb = voice.ambience(spec["ambience"], nar["total"], seed, booms)
-    wet = voice.eerie(nar["wav"], os.path.join(tmp, "voice_wet.wav"))
+    fx = voice.light_room if nar.get("engine") == "parler" else voice.eerie
+    wet = fx(nar["wav"], os.path.join(tmp, "voice_wet.wav"))
     audio = voice.mix(wet, amb, os.path.join(tmp, "audio.wav"))
 
     print("📝 timing subtitles (faster-whisper)…")
@@ -212,7 +213,7 @@ def make(spec: dict, cfg: dict, out: str, images_backends=None) -> dict:
     badge = f"भाग {spec['series']['part']}" if spec.get("series") else ("सच" if spec["kind"] == "short_fact" else "")
     thumb = render.thumbnail(thumb_img, spec["thumb_text"], os.path.join(out, "thumbnail.jpg"), badge)
     return {"video": mp4, "thumb": thumb, "total": total, "chapters": chapters, "images": vis["used"],
-            "voice": v["voice"]}
+            "voice": f"parler:{cfg['narrator'].get('speaker', 'Aman')}" if nar.get("engine") == "parler" else v["voice"]}
 
 
 def main():

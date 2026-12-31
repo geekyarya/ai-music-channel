@@ -98,9 +98,29 @@ def _tts(items: list[tuple[str, str, str, float]], voice: str, tmp: str) -> list
     return [_trim(decode(p)) * it[3] for p, it in zip(asyncio.run(go()), items)]
 
 
-def narrate(beats: list[dict], v: dict, tmp: str, lead: float = 0.6, tail: float = 1.6) -> dict:
-    """Synthesize every beat in its mood (speed, pitch, loudness), with dramatic pauses at "..." and longer
-    breaths between chapters. Returns {"wav": dry voice path, "times": [(start, end) per beat], "total": s}."""
+_PARLER = None
+
+
+def _parler(items: list[tuple[str, str]], engine: dict) -> list[np.ndarray] | None:
+    """Realistic narrator (Indic Parler-TTS, as in Daily Curio). None → caller falls back to Edge."""
+    global _PARLER
+    try:
+        import hindi_speech
+        from parler import Narrator
+        if _PARLER is None:
+            _PARLER = Narrator(engine.get("speaker", "Aman"), int(engine.get("batch", 6)), SR)
+        return _PARLER.synth_many([(hindi_speech.spoken(t), m) for t, m in items])
+    except Exception as e:  # noqa: BLE001
+        print(f"::warning::Realistic narrator failed ({type(e).__name__}: {str(e)[:300]}); using the backup voice")
+        return None
+
+
+def narrate(beats: list[dict], v: dict, tmp: str, lead: float = 0.6, tail: float = 1.6,
+            engine: dict | None = None) -> dict:
+    """Synthesize every beat in its mood, with dramatic pauses at "..." and longer breaths between chapters.
+    engine {"engine": "parler", ...} → realistic Indic Parler-TTS voice (mood = written direction);
+    otherwise / on failure → Edge voice (mood = speed, pitch, loudness).
+    Returns {"wav": dry voice path, "times": [(start, end) per beat], "total": s, "engine": name}."""
     base_rate, base_pitch = _num(v.get("rate", "+0%"), "%"), _num(v.get("pitch", "+0Hz"), "Hz")
     items, owner, moods = [], [], []
     for i, b in enumerate(beats):
@@ -109,9 +129,14 @@ def narrate(beats: list[dict], v: dict, tmp: str, lead: float = 0.6, tail: float
         dr, dp, vol, _ = MOOD[m]
         for piece in [x.strip(" ,") for x in re.split(r"\.{3,}|…", b["text"])]:
             if piece:
-                items.append((piece, f"{base_rate + dr:+d}%", f"{base_pitch + dp:+d}Hz", vol))
+                items.append((piece, f"{base_rate + dr:+d}%", f"{base_pitch + dp:+d}Hz", vol, m))
                 owner.append(i)
-    clips = _tts(items, v["voice"], tmp)
+    clips, used = None, "edge"
+    if engine and engine.get("engine") == "parler":
+        clips = _parler([(it[0], it[4]) for it in items], engine)
+        used = "parler" if clips else "edge"
+    if clips is None:
+        clips = _tts([it[:4] for it in items], v["voice"], tmp)
     parts, times, t = [np.zeros(int(lead * SR), np.float32)], [], lead
     for i, b in enumerate(beats):
         mine = [c for c, o in zip(clips, owner) if o == i]
@@ -135,8 +160,8 @@ def narrate(beats: list[dict], v: dict, tmp: str, lead: float = 0.6, tail: float
     x = np.concatenate(parts)
     x /= max(1e-6, np.abs(x).max() / 0.9)
     path = write_wav(os.path.join(tmp, "voice_dry.wav"), x)
-    print("   delivery: " + " ".join(moods))
-    return {"wav": path, "times": times, "total": len(x) / SR}
+    print(f"   delivery ({used}): " + " ".join(moods))
+    return {"wav": path, "times": times, "total": len(x) / SR, "engine": used}
 
 
 def retime(nar: dict, tempo: float, tmp: str) -> dict:
@@ -145,7 +170,16 @@ def retime(nar: dict, tempo: float, tmp: str) -> dict:
         return nar
     out = os.path.join(tmp, "voice_dry_t.wav")
     _run(["ffmpeg", "-y", "-loglevel", "error", "-i", nar["wav"], "-filter:a", f"atempo={tempo:.4f}", out])
-    return {"wav": out, "times": [(a / tempo, b / tempo) for a, b in nar["times"]], "total": nar["total"] / tempo}
+    return {**nar, "wav": out, "times": [(a / tempo, b / tempo) for a, b in nar["times"]],
+            "total": nar["total"] / tempo}
+
+
+def light_room(dry_wav: str, out: str) -> str:
+    """For the realistic narrator: keep the voice natural, add only a faint cold room and gentle levelling."""
+    _run(["ffmpeg", "-y", "-loglevel", "error", "-i", dry_wav, "-af",
+          "highpass=f=60,equalizer=f=150:t=q:w=1:g=1.5,aecho=0.8:0.4:60|130:0.10|0.05,"
+          "acompressor=threshold=-20dB:ratio=2.5:attack=10:release=220", out])
+    return out
 
 
 def eerie(dry_wav: str, out: str) -> str:
