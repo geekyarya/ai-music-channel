@@ -1,0 +1,34 @@
+name: Tidy channel (make low-value old videos private)
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "true = really make them private (reversible). false = only list them"
+        default: "false"
+      tidy_music:
+        description: "also hide leftover music-era uploads (Neon Ghost)"
+        default: "false"
+
+jobs:
+  tidy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q google-api-python-client google-auth
+      - name: Tidy
+        env:
+          APPLY: ${{ inputs.apply }}
+          TIDY_MUSIC: ${{ inputs.tidy_music }}
+          YT_TOKEN: ${{ secrets.YT_TOKEN }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python scripts/tidy_channel.py
