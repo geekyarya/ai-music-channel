@@ -88,7 +88,9 @@ def should_skip(history: list[dict], cfg: dict, kind: str) -> str | None:
         hm = sc["short_slots_utc"] if kind == "short" else [sc["long_slot_utc"]]
         slots = [dt.datetime.combine(now.date() - dt.timedelta(days=d), dt.time(h, m), dt.timezone.utc)
                  for d in (0, 1) for h, m in hm]
-        slot = max(x for x in slots if x <= now)
+        slot = max((x for x in slots if x <= now), default=None)
+        if slot is None:
+            return f"no {kind} slots are scheduled" if not hm else None
         kinds = SHORT_KINDS if kind == "short" else ("long",)
         if any(h.get("kind") in kinds for h in _since(history, slot)):
             return f"this {kind} slot ({slot:%a %H:%M} UTC) was already made (scheduled run started late)"
@@ -456,8 +458,8 @@ def publish(args, cfg, history, spec, meta, video, thumb, total, images, out):
                 try:
                     print("📤 Facebook Reel…")
                     fb = facebook.post_reel(reel, meta["caption"], cfg)
-                except Exception as e:  # noqa: BLE001
-                    errors.append(f"Facebook: {e}")
+                except Exception as e:  # noqa: BLE001  (Facebook is extra: never fail a posted video over it)
+                    print(f"::warning::Facebook: {str(e)[:300]}")
 
     entry = {"date": dt.date.today().isoformat(), "ts": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
              "kind": spec["kind"], "title": spec["title"], "topic": spec["topic"], "seed": spec.get("seed", ""),
