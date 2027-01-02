@@ -917,5 +917,30 @@
     "facebook": null,
     "wiki_title": "Infrasound",
     "source_url": "https://en.wikipedia.org/wiki/Infrasound"
+  },
+  {
+    "date": "2027-01-02",
+    "ts": "2027-01-02T12:08:21+00:00",
+    "kind": "long",
+    "title": "तेरहवीं मंज़िल का जाल | भाग 2",
+    "topic": "Sameer discovers diary pages of past trapped tenants in air ducts while an apparition endlessly reenacts its final terror.",
+    "seed": "a new flat on the 13th floor",
+    "seconds": 720,
+    "images": {
+      "hf_space": 8,
+      "procedural": 62
+    },
+    "video_id": "lVk2P-AJK8U",
+    "instagram": null,
+    "facebook": null,
+    "series": {
+      "id": "a-young-software-engineer-rents-a-cheap-",
+      "series_title": "तेरहवीं मंज़िल का जाल",
+      "series_plan": "Part 1: Sameer moves into flat 1303 and discovers the floor does not exist on building plans, trapping him in an endless loop. Part 2: Sameer finds previous tenants' notes hidden in air ducts and encounters an apparition repeating their final trapped night. Part 3: Sameer learns the architect designed an extra dimensional pocket to trap a negative energy; he must reverse the lift system during a power outage to escape back to reality.",
+      "seed": "a new flat on the 13th floor",
+      "part": 2,
+      "parts": 3,
+      "summary": "Sameer discovers diary pages of past trapped tenants in air ducts while an apparition endlessly reenacts its final terror."
+    }
   }
 ]
