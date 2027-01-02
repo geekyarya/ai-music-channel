@@ -107,7 +107,7 @@ jobs:
             exit 0
           fi
           if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
-            KIND=short; [ "$IN_SCHEDULE" = "7 9 * * 1,3,5" ] && KIND=long
+            KIND=long   # the only scheduled job left (Shorts are off)
             ARGS=(--kind "$KIND")
           else
             ARGS=(--kind "$IN_KIND" --short-type "$IN_SHORT_TYPE" --series "$IN_SERIES")
